@@ -1645,6 +1645,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/practice/projects/{project_id}/harta-echipei": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Harta Echipei
+         * @description Harta echipei pentru HR — numai cifre de grup, prag de 5 oameni (plicul 240).
+         */
+        get: operations["get_harta_echipei_api_practice_projects__project_id__harta_echipei_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/practice/projects/{project_id}/invitations": {
         parameters: {
             query?: never;
@@ -1667,6 +1687,50 @@ export interface paths {
          *     intoarce si cand emailul nu pleaca.
          */
         post: operations["send_training_invitations_api_practice_projects__project_id__invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/practice/projects/{project_id}/obiectiv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Practice Objective
+         * @description Obiectivul ales de om pe proiect, data primei alegeri și istoricul.
+         */
+        get: operations["get_my_practice_objective_api_practice_projects__project_id__obiectiv_get"];
+        put?: never;
+        /**
+         * Choose Practice Objective
+         * @description Omul își alege obiectivul; alegerea veche rămâne în istoric.
+         */
+        post: operations["choose_practice_objective_api_practice_projects__project_id__obiectiv_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/practice/projects/{project_id}/obiective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Practice Objectives
+         * @description Lista de obiective a proiectului (goală dacă proiectul nu are una).
+         */
+        get: operations["get_practice_objectives_api_practice_projects__project_id__obiective_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1707,6 +1771,30 @@ export interface paths {
          * @description Nota trainerului despre un participant. Andrei scrie, se salveaza.
          */
         post: operations["add_trainer_note_api_practice_projects__project_id__participants__profile_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/practice/projects/{project_id}/replica-zilei": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Daily Reply
+         * @description Situația zilei, replica de azi (dacă există) și seria.
+         */
+        get: operations["get_daily_reply_api_practice_projects__project_id__replica_zilei_get"];
+        put?: never;
+        /**
+         * Submit Daily Reply
+         * @description Omul trimite replica zilei; profesorul de azi îi răspunde.
+         */
+        post: operations["submit_daily_reply_api_practice_projects__project_id__replica_zilei_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2786,6 +2874,13 @@ export interface components {
             /** Video Url */
             video_url?: string | null;
         };
+        /** Cifra */
+        Cifra: {
+            /** Motiv */
+            motiv: "prea_putini" | null;
+            /** Valoare */
+            valoare: number | null;
+        };
         /** CompanyAccessCodeCreateRequest */
         CompanyAccessCodeCreateRequest: {
             /** Label */
@@ -3504,6 +3599,69 @@ export interface components {
             scores_count: number;
             /** Week Start */
             week_start: string;
+        };
+        /** HartaCompetenta */
+        HartaCompetenta: {
+            acum: components["schemas"]["Cifra"];
+            inceput: components["schemas"]["Cifra"];
+            /** Nume */
+            nume: string;
+            oameni: components["schemas"]["Cifra"];
+        };
+        /** HartaEchipeiResponse */
+        HartaEchipeiResponse: {
+            au_exersat: components["schemas"]["Cifra"];
+            /**
+             * Calculat La
+             * Format: date-time
+             */
+            calculat_la: string;
+            cele_mai_slabe: components["schemas"]["HartaSlabe"];
+            /** Competente */
+            competente: components["schemas"]["HartaCompetenta"][];
+            invitati: components["schemas"]["Cifra"];
+            minute: components["schemas"]["Cifra"];
+            obiective: components["schemas"]["HartaObiective"];
+            /** Pe Saptamani */
+            pe_saptamani: components["schemas"]["HartaSaptamana"][];
+            /** Prag Oameni */
+            prag_oameni: number;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            sesiuni: components["schemas"]["Cifra"];
+        };
+        /** HartaObiectiv */
+        HartaObiectiv: {
+            /** Nr */
+            nr: number;
+            /** Oameni */
+            oameni: number;
+            /** Titlu */
+            titlu: string;
+        };
+        /** HartaObiective */
+        HartaObiective: {
+            /** Cele Mai Alese */
+            cele_mai_alese: components["schemas"]["HartaObiectiv"][];
+            /** Motiv */
+            motiv: ("prea_putini" | "fara_obiective") | null;
+            si_au_ales: components["schemas"]["Cifra"];
+        };
+        /** HartaSaptamana */
+        HartaSaptamana: {
+            au_exersat: components["schemas"]["Cifra"];
+            /** Saptamana */
+            saptamana: string;
+        };
+        /** HartaSlabe */
+        HartaSlabe: {
+            /** Motiv */
+            motiv: "prea_putini" | null;
+            /** Nume */
+            nume: string[] | null;
         };
         /** IcareAnswerReviewResponse */
         IcareAnswerReviewResponse: {
@@ -4643,6 +4801,66 @@ export interface components {
             /** Titlu */
             titlu: string;
         };
+        /** PracticeDailyReplyRequest */
+        PracticeDailyReplyRequest: {
+            /** Replica */
+            replica: string;
+            /**
+             * Situation Id
+             * Format: uuid
+             */
+            situation_id: string;
+        };
+        /** PracticeDailyReplyResponse */
+        PracticeDailyReplyResponse: {
+            azi?: components["schemas"]["PracticeDailyReplyToday"] | null;
+            /**
+             * Din Obiectivul Meu
+             * @default false
+             */
+            din_obiectivul_meu: boolean;
+            /** Motiv */
+            motiv?: ("fara_obiective" | "fara_situatii") | null;
+            /**
+             * Serie
+             * @default 0
+             */
+            serie: number;
+            situatie?: components["schemas"]["PracticeDailySituationItem"] | null;
+        };
+        /** PracticeDailyReplyToday */
+        PracticeDailyReplyToday: {
+            /** Nota */
+            nota?: number | null;
+            /** Raspuns */
+            raspuns: string;
+            /** Replica */
+            replica: string;
+            /**
+             * Situatie Id
+             * Format: uuid
+             */
+            situatie_id: string;
+            /**
+             * Trimisa La
+             * Format: date-time
+             */
+            trimisa_la: string;
+        };
+        /** PracticeDailySituationItem */
+        PracticeDailySituationItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Obiectiv Nr */
+            obiectiv_nr: number;
+            /** Obiectiv Titlu */
+            obiectiv_titlu: string;
+            /** Text */
+            text: string;
+        };
         /** PracticeDashboardResponse */
         PracticeDashboardResponse: {
             /** Cody Alias */
@@ -4717,6 +4935,75 @@ export interface components {
             test_pending_note: string;
             /** Weekly Average */
             weekly_average?: components["schemas"]["EvolutionWeekPoint"][];
+        };
+        /** PracticeObjectiveChoiceResponse */
+        PracticeObjectiveChoiceResponse: {
+            curent?: components["schemas"]["PracticeObjectiveCurrent"] | null;
+            /** Istoric */
+            istoric?: components["schemas"]["PracticeObjectiveHistoryItem"][];
+            /** Prima Alegere La */
+            prima_alegere_la?: string | null;
+        };
+        /** PracticeObjectiveChooseRequest */
+        PracticeObjectiveChooseRequest: {
+            /**
+             * Objective Id
+             * Format: uuid
+             */
+            objective_id: string;
+        };
+        /** PracticeObjectiveCurrent */
+        PracticeObjectiveCurrent: {
+            /**
+             * Aleasa La
+             * Format: date-time
+             */
+            aleasa_la: string;
+            obiectiv: components["schemas"]["PracticeObjectiveItem"];
+        };
+        /** PracticeObjectiveHistoryItem */
+        PracticeObjectiveHistoryItem: {
+            /**
+             * Aleasa La
+             * Format: date-time
+             */
+            aleasa_la: string;
+            /** Inlocuita La */
+            inlocuita_la?: string | null;
+            /**
+             * Obiectiv Id
+             * Format: uuid
+             */
+            obiectiv_id: string;
+            /** Titlu */
+            titlu: string;
+        };
+        /** PracticeObjectiveItem */
+        PracticeObjectiveItem: {
+            /** Competente */
+            competente: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Nr */
+            nr: number;
+            /** Semn De Reusita */
+            semn_de_reusita: string;
+            /** Situatie */
+            situatie: string;
+            /** Titlu */
+            titlu: string;
+        };
+        /** PracticeObjectivesResponse */
+        PracticeObjectivesResponse: {
+            /** Catalog */
+            catalog?: string | null;
+            /** Catalog Name */
+            catalog_name?: string | null;
+            /** Obiective */
+            obiective?: components["schemas"]["PracticeObjectiveItem"][];
         };
         /** PracticePersonResponse */
         PracticePersonResponse: {
@@ -4863,6 +5150,11 @@ export interface components {
             /** @default roleplay */
             kind: components["schemas"]["SessionKind"];
             /**
+             * Pe Obiectiv
+             * @default false
+             */
+            pe_obiectiv: boolean;
+            /**
              * Project Id
              * Format: uuid
              */
@@ -4949,6 +5241,8 @@ export interface components {
             is_enabled: boolean;
             /** Max Sessions Per Day */
             max_sessions_per_day?: number | null;
+            /** Objective Catalog */
+            objective_catalog?: string | null;
             /** Quiz Enabled */
             quiz_enabled?: boolean | null;
             /**
@@ -4967,6 +5261,8 @@ export interface components {
             is_enabled: boolean;
             /** Max Sessions Per Day */
             max_sessions_per_day?: number | null;
+            /** Objective Catalog */
+            objective_catalog?: string | null;
             /**
              * Project Id
              * Format: uuid
@@ -5075,6 +5371,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Evaluare Vine
+             * @default false
+             */
+            evaluare_vine: boolean;
             /**
              * Id
              * Format: uuid
@@ -15234,6 +15535,82 @@ export interface operations {
             };
         };
     };
+    get_harta_echipei_api_practice_projects__project_id__harta_echipei_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HartaEchipeiResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_training_invitations_api_practice_projects__project_id__invitations_get: {
         parameters: {
             query?: never;
@@ -15332,6 +15709,238 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainingInvitationSendItem"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_my_practice_objective_api_practice_projects__project_id__obiectiv_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeObjectiveChoiceResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    choose_practice_objective_api_practice_projects__project_id__obiectiv_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeObjectiveChooseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeObjectiveChoiceResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_practice_objectives_api_practice_projects__project_id__obiective_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeObjectivesResponse"];
                 };
             };
             /** @description Bad Request */
@@ -15490,6 +16099,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainerNoteItem"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_daily_reply_api_practice_projects__project_id__replica_zilei_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeDailyReplyResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    submit_daily_reply_api_practice_projects__project_id__replica_zilei_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeDailyReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeDailyReplyResponse"];
                 };
             };
             /** @description Bad Request */

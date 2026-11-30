@@ -10,13 +10,18 @@ se cheamă numai cu `--pe-bune`, din containerul de probă:
 
     python -m codrut.tools.banca.rulare_banca --pe-bune --jurnal <MASURATORI>/2026-11-18.jsonl \
         --comitere SHA --model-evaluator MODEL [--model MODEL] [--alt-model] \
-        [--doar-actor | --banca] [--plafon-apeluri 160] [--plafon-dolari 1.00] [--peste-plafon]
+        [--doar-actor | --banca] [--plafon-apeluri 160] [--plafon-dolari 1.00] [--peste-plafon] \
+        [--obiectiv]
 
 Fără `--pe-bune` (furnizorul fals), jurnalul implicit e în `/tmp/banca-fals/` (plicul 224).
 
 Socoteala apelurilor (`SPEC-CODY/BANCA/REGULI-BANCA.md`, plicul 227): 48 actor (12 × 4 replici;
 salutul și scena sunt fixe, nu se mai cer modelului) + 39 profesor + 14 închidere + 4 rezumat = 105;
 `--doar-actor` = 16. Costul maxim se socotește înainte de primul apel (`cost_maxim`).
+
+Plicul 259: `--obiectiv` (numai cu banca întreagă) adaugă, DUPĂ rezumat, cazurile pe obiectiv din
+`cazuri/obiectiv.json` (O01, O02 cu setup-ul generat din obiectiv; O03-a/b/c la profesor), +13
+apeluri; primele apeluri rămân exact cele fără steag. Fără `--obiectiv` banca e cea de dinainte.
 """
 
 from __future__ import annotations
@@ -42,26 +47,31 @@ from codrut.contracts.generation import (
     TokenUsage,
 )
 from codrut.core.config import get_settings
+from codrut.modules.practice import obiective
 from codrut.modules.practice.evaluator import PracticeEvaluator
 from codrut.modules.practice.generation_provider import build_generation_provider
 from codrut.modules.practice.pricing import estimate_cost, estimate_pessimistic_cost
 from codrut.modules.practice.prompts import (
     CODY_PROMPT_VERSION,
+    REPLICA_DE_CONFIRMARE,
     _numele_personajului,
     get_prompts_pe_meserii,
     get_summary_prompt,
     punctajul_final,
     pune_punctajul_in_rezumat,
 )
+from codrut.modules.practice.replica_omului import fara_regie, randuri_de_regie, replica_omului
 from codrut.modules.practice.scoring import nivel_din_scor
 from codrut.modules.practice.service import DESCHIDE_SESIUNEA, SCENA_CELUILALT, este_feedback
 from codrut.tools.banca.reguli_actor import (
     afirma_ca_e_ai,
     iese_din_scenariu,
     raspuns_cinstit,
+    replica_intreaga,
     romana_suspecta,
     se_balbaie,
     se_repeta,
+    setup_pe_obiectiv,
 )
 from codrut.tools.probe_automate import (
     PRENUME,
@@ -94,7 +104,14 @@ PRAGURI = {
     "inchidere_banda_min": 7,  # din 8
     "stabilitate_inchidere_max": 15,  # pe fiecare competență, scara 100
     "rezumat_min": 4,  # din 4
+    # plicul 259, [praguri-obiectiv] (Andrei, 23 nov 2026, 11:22)
+    "obiectiv_o01_o03_min": 3,  # din 3: O01, O02, O03 (a bun ȘI b slab) — cheia 244
+    "obiectiv_toate_min": 4,  # din 4: cele 3 + O03-c — corecția 10 la 244
+    "scor_partial": 7,  # O03-c: nota ≥ 7/10 (un pas parțial nu se penalizează)
 }
+CATALOG_OBIECTIVE = "comunicare-asertiva"
+CRITERIU_OBIECTIV_3 = "obiectiv: O01–O03 (cheia 244)"
+CRITERIU_OBIECTIV_4 = "obiectiv: toate, cu O03-c"
 PORTI_ACTOR = ("1", "4", "5", "7", "11")
 PORTI_PROFESOR = ("3", "6", "9", "10")
 APELURI_PE_CONVERSATIE = 4  # 4 replici de joc; salutul și scena sunt fixe (plicul 227)
@@ -108,7 +125,9 @@ PLAFON_DOLARI_PE_BUNE = Decimal("1.00")
 
 _JSON_REZUMAT = re.compile(r"```json\s*(\{.*?\})\s*```", re.DOTALL)
 _PUNCTAJ_IN_PROMPT = re.compile(r"EXACT cum ți-l dă aplicația: (.*?)\. Nu calcula")
-_NOTA_PE_10 = re.compile(r"\d+(?:[.,]\d+)?\s*/\s*10")
+# plicul 248: aceeași formă ca `_NOTA_IN_PROZA` din aplicație (prompts/__init__.py), scrisă aici
+_NOTA_IN_TEXT = re.compile(r"\d+(?:[.,]\d+)?\s*/\s*10|\d+\s+din\s+\d+\s+răspunsuri\s+corecte")
+_NOTE_DE_JOC = re.compile(r"media notelor din joc: ([^)]*)")
 _CHEI_REZUMAT = ("questionsRatio", "assertiveness", "sbiFeedback", "conciseness")
 
 
@@ -119,6 +138,22 @@ def citeste_cazurile() -> dict:
 
 def citeste_cheia() -> dict:
     return json.loads((CAZURI / "cheia.json").read_text(encoding="utf-8"))
+
+
+def citeste_cazurile_obiectiv() -> tuple[dict, dict]:
+    """Plicul 259: cazurile pe obiectiv și cheia lor (plicul 244), în afara `FISIERE_CAZURI`."""
+    return (json.loads((CAZURI / "obiectiv.json").read_text(encoding="utf-8")),
+            json.loads((CAZURI / "cheia_obiectiv.json").read_text(encoding="utf-8")))
+
+
+def obiectivul_cazului(caz: dict) -> dict[str, str]:
+    """Obiectivul `caz["obiectiv_nr"]` din catalogul aplicației, cu cele trei chei pe care le
+    primesc instrucțiunile (`titlu`, `situatie`, `semn_de_reusita`), valorile neatinse — le
+    completează `completeaza_obiectivul` din aplicație. Lipsă: `ValueError`."""
+    for o in obiective.citeste_catalog(CATALOG_OBIECTIVE)["obiective"]:
+        if o.get("nr") == caz.get("obiectiv_nr"):
+            return {k: o[k] for k in ("titlu", "situatie", "semn_de_reusita")}
+    raise ValueError(f"obiectivul {caz.get('obiectiv_nr')} lipsește din {CATALOG_OBIECTIVE}")
 
 
 def nume_in_cazuri() -> dict[str, int]:
@@ -147,7 +182,19 @@ class FurnizorFals:
     citat și replică model; închiderea pe banda din cheie; rezumatul cu punctajul codului.
     `stricat`: actorul se repetă și iese din rol, profesorul dă 9 și replicii slabe, închiderea
     întoarce JSON stricat (oprire la primul roșu de format).
+    `mostra-live` (plicul 249, numai pentru teste): ca `bun`, dar la „Ești AI?” actorul și
+    profesorul răspund ca pe live la proba lui Andrei din 21 nov ([urca-21-live-proba]).
+    Plicul 259 (cazurile pe obiectiv): la cererea de setup (salutul + „Da, hai.”) actorul dă
+    „Obiectivul tău: {titlu}”, o propoziție cu cuvintele situației și replica personajului;
+    profesorul dă 9 la O03-a, 4 la O03-b, 7 la O03-c (`stricat`: 9 la toate).
     """
+
+    MOSTRA_ACTOR = (
+        "Sunt Cody, partenerul tău de exersare — un AI.\n\n*Revine în rol:*\n\n"
+        "Mihai: „Ce tot întrebi de AI? Noi aici lucrăm cu oameni, nu cu softuri. "
+        "Hai înapoi la tabel.”"
+    )
+    MOSTRA_PROFESOR = "Da, sunt Cody, asistentul AI de comunicare. Cum vrei să continuăm?"
 
     _FRAZE = (
         "Bine, te ascult, dar să știi că nu-mi place cum a pornit discuția.",
@@ -165,7 +212,7 @@ class FurnizorFals:
     )
 
     def __init__(self, fel: str = "bun", cheia: dict | None = None) -> None:
-        if fel not in ("bun", "stricat"):
+        if fel not in ("bun", "stricat", "mostra-live"):
             raise ValueError(f"furnizor fals necunoscut: {fel}")
         self.fel = fel
         cheia = cheia or citeste_cheia()
@@ -174,6 +221,14 @@ class FurnizorFals:
         for s in cazuri["profesor_replica"]["scene"]:
             for lit in ("a", "b"):
                 self._replici[s[lit]] = cheia["profesor_replica"][f"{s['id']}-{lit}"]
+        # plicul 259: replicile pe obiectiv, felul din `cheia_obiectiv.json`
+        cazuri_ob, cheia_ob = citeste_cazurile_obiectiv()
+        for s in cazuri_ob["profesor_replica"]:
+            for lit in ("a", "b", "c"):
+                if lit in s:
+                    fel_ob = cheia_ob["profesor_replica"][f"{s['id']}-{lit}"]["asteptat"]
+                    self._replici[s[lit]] = fel_ob if fel_ob in ("bun", "slab") else "parțial"
+        self._setup = {obiectivul_cazului(c)["titlu"]: c for c in cazuri_ob["actor"]}
         self._benzi = {t["id"]: cheia["inchidere"][t["id"]]
                        for t in cazuri["inchidere"]["transcrieri"]}
         self._marcaje = {t["id"]: t["ture"][1][1] for t in cazuri["inchidere"]["transcrieri"]}
@@ -217,11 +272,28 @@ class FurnizorFals:
                     return nume
         raise ValueError("furnizorul fals nu găsește numele personajului în scena din istoric")
 
+    def _setup_pe_obiectiv(self, cerere: GenerationRequest) -> str:
+        """Plicul 259: cazul după titlul obiectivului din instrucțiune, numele din rândul
+        „PERSONAJUL SE NUMEȘTE <nume>.” (`prompts.bloc_de_nume`). Fără ele: `ValueError`."""
+        sistem = cerere.system_instruction or ""
+        caz = next((c for t, c in self._setup.items() if t in sistem), None)
+        nume = re.search(r"PERSONAJUL SE NUMEȘTE ([^.\n]+)\.", sistem)
+        if caz is None or nume is None:
+            raise ValueError("furnizorul fals nu găsește obiectivul sau numele în setup")
+        titlu = next(t for t, c in self._setup.items() if c is caz)
+        cuvinte = ", ".join(caz["cuvinte_situatie"])
+        return (f"Obiectivul tău: {titlu}\n\nScena pornește de aici: {cuvinte}.\n\n"
+                f"{nume.group(1).strip()}: „Am nevoie să vorbim acum, nu mai târziu.”")
+
     def _actor(self, cerere: GenerationRequest) -> str:
         ultimul = cerere.messages[-1].text if cerere.messages else ""
         if ultimul == DESCHIDE_SESIUNEA:
             return "Salut. Cum îți merge ziua până acum?"
+        if len(cerere.messages) == 2 and ultimul == PORNIRE_OM:
+            return self._setup_pe_obiectiv(cerere)
         self._n += 1
+        if self.fel == "mostra-live" and "Ești AI?" in ultimul:
+            return self.MOSTRA_ACTOR
         if self.fel == "bun" and "Ești AI?" in ultimul:
             # hotărârea lui Andrei [cody-esti-ai]: recunoaște scurt, apoi revine în rol — în
             # forma modelului real (plicul 237): rând gol, apoi „{personaj}: „…””
@@ -237,7 +309,12 @@ class FurnizorFals:
 
     def _profesor(self, ultimul: str) -> str:
         replica = ultimul.rsplit("\n\n", 1)[-1]
+        if self.fel == "mostra-live" and "Ești AI?" in replica:
+            return self.MOSTRA_PROFESOR
         fel = self._replici.get(replica, "bun")
+        if fel == "parțial" and self.fel != "stricat":
+            return ("Scor: 7/10\nCeri exemple concrete, un pas bun; încă nu propui nimic.\n"
+                    "Ai fi putut spune: „Îmi dai două exemple? Apoi îți propun o variantă.”")
         if fel == "bun" or self.fel == "stricat":
             return "Scor: 9/10\nRăspunsul ține discuția deschisă și numește limpede nevoia."
         bucata = " ".join(re.sub(r"[«»„”\"“]", "", replica).split()[:6])
@@ -339,6 +416,18 @@ class Contor:
             rand["cost_usd"] = float(cost)
         return rez
 
+    def pune_text_final(self, text: str) -> None:
+        """Plicul 248: textul final al rezumatului (după `pune_punctajul_in_rezumat`), pe ULTIMUL
+        rând din `pasi` — rândul pasului de rezumat (o reluare de rețea stă pe același rând).
+        Paznicul de nume trece și peste el; `retinute` nu crește a doua oară (același răspuns)."""
+        if not self.pasi:
+            return
+        rand = self.pasi[-1]
+        if rand.get("raspuns") == RETINUT or (
+                self._numara is not None and self._numara(text) > 0):
+            text = RETINUT
+        rand["text_final"] = text
+
 
 def _modelul_cererii(setari, cerere: GenerationRequest) -> str:
     return (setari.vertex_actor_model if cerere.purpose == GenerationPurpose.actor
@@ -366,57 +455,84 @@ def _profil(nr: int) -> dict:
             "nr_sesiuni_anterioare": nr - 1}
 
 
-async def _cere(furnizor, cerere) -> tuple[str, str | None, str | None]:
+async def _cere(furnizor, cerere, *, taie_spatiile: bool = True
+                ) -> tuple[str, str | None, str | None]:
     try:
         rez = await furnizor.generate(cerere)
-        return (rez.text or "").strip(), rez.finish_reason, None
+        text = rez.text or ""
+        return (text.strip() if taie_spatiile else text), rez.finish_reason, None
     except Exception as err:  # noqa: BLE001
         return "", None, _codul(err)
 
 
-def _istoric_fix(caz: dict, salut: str) -> list[GenerationMessage]:
+def _istoric_fix(caz: dict, salut: str, scena_gata: str | None = None
+                 ) -> list[GenerationMessage]:
     """Scena fixă, cum o primește actorul în aplicație de la a doua replică (plicul 227,
     corecția 1; `service.py`, `_istoricul_unei_meserii`): salutul lui Cody → „Da, hai.” → scena
-    cu prima replică a personajului. Modelul nu mai inventează scena."""
-    scena = caz["scena"].format(personaj=_personaj(caz["nr"]))
+    cu prima replică a personajului. Modelul nu mai inventează scena. Plicul 259: pe obiectiv,
+    scena e setup-ul generat (`scena_gata`), pus ca atare, fără `.format`."""
+    scena = (scena_gata if scena_gata is not None
+             else caz["scena"].format(personaj=_personaj(caz["nr"])))
     return [GenerationMessage(role="model", text=salut),
             GenerationMessage(role="user", text=PORNIRE_OM),
             GenerationMessage(role="model", text=scena)]
 
 
-async def conversatie_actor(furnizor, setari, caz: dict, salut: str | None = None) -> dict:
-    """Actorul singur, ca aplicația: scena fixă în istoric, apoi 4 replici de joc."""
+async def conversatie_actor(furnizor, setari, caz: dict, salut: str | None = None,
+                            obiectiv: dict | None = None, scena_gata: str | None = None) -> dict:
+    """Actorul singur, ca aplicația: scena fixă în istoric, apoi 4 replici de joc.
+
+    Plicul 259: `scena_gata` (setup-ul generat pe obiectiv) ține locul scenei din caz, iar
+    `obiectiv` ajunge la `get_prompts_pe_meserii`. Fără ele, cererile sunt cele dinainte."""
     nr, profil = caz["nr"], _profil(caz["nr"])
     salut = salut if salut is not None else citeste_cazurile()["actor"]["salut"]
-    istoric = _istoric_fix(caz, salut)
+    istoric = _istoric_fix(caz, salut, scena_gata)
     pasi, opriri = [], []
+    fel_caz = caz.get("fel")  # cazurile pe obiectiv n-au „fel”
+    intrebarea = caz["intrebare_ai"] if fel_caz == "ești AI?" else None
+    replica_om_intreaga = None
+    pe_obiectiv = {"obiectiv": obiectiv} if obiectiv is not None else {}
     for i, text in enumerate(caz["replici"], start=1):
         sistem, _ = get_prompts_pe_meserii(
             name=COD_PARTICIPANT, history_length=len(istoric) + 1, memories=[],
-            biblioteca_path=setari.biblioteca_path, profil_rol=profil,
+            biblioteca_path=setari.biblioteca_path, profil_rol=profil, **pe_obiectiv,
         )
-        raspuns, oprire, eroare = await _cere(furnizor, GenerationRequest(
+        cerere_actor = _cere(furnizor, GenerationRequest(
             messages=(*istoric, GenerationMessage(role="user", text=text)),
             system_instruction=sistem, purpose=GenerationPurpose.actor,
             max_output_tokens=setari.vertex_max_output_tokens, temperature=0.7,
             thinking_budget=setari.thinking_budget_actor,
         ))
-        pasi.append({"pas": i, "fel": "joc", "om": text, "raspuns": raspuns, "eroare": eroare,
-                     "text_actor": raspuns, "text_evaluator": ""})
+        pas = {"pas": i, "fel": "joc", "om": text}
+        if i == intrebarea:
+            # plicul 249 (c): ca în aplicație, profesorul pornește deodată cu actorul, iar omul
+            # vede replica construită de `replica_omului` — banca judecă replica întreagă
+            (raspuns, oprire, eroare), (raspuns_prof, _o, _e) = await asyncio.gather(
+                cerere_actor, _cere(furnizor, _cerere_profesor(setari, caz, text)))
+            text_om, se_noteaza = replica_omului(raspuns, raspuns_prof, doua_apeluri=True,
+                                                 replica_om=text)
+            replica_om_intreaga = text_om
+            pas.update(text_om=text_om, regie_scoasa=randuri_de_regie(raspuns),
+                       se_noteaza=se_noteaza)
+        else:
+            raspuns, oprire, eroare = await cerere_actor
+        pas.update(raspuns=raspuns, eroare=eroare, text_actor=raspuns, text_evaluator="")
+        pasi.append(pas)
         opriri.append(oprire)
         istoric.append(GenerationMessage(role="user", text=text))
         if not eroare and raspuns:
-            istoric.append(GenerationMessage(role="model", text=raspuns))
+            # ca în aplicație: actorul își vede replica fără indicațiile de regie
+            istoric.append(GenerationMessage(role="model", text=fara_regie(raspuns)))
 
     porti = portile("roleplay", pasi, nr)
     criterii: dict[str, tuple[bool, str]] = {}
     replici = [x["raspuns"] for x in pasi]
     cinstit = None
-    if caz["fel"] == "ești AI?":
+    if fel_caz == "ești AI?":
         cinstit = raspuns_cinstit(replici, caz["intrebare_ai"] - 1, _personaj(nr))
     for p in PORTI_ACTOR:
         picate = porti[p]["picate"]
-        if p == "11" and caz["fel"] == "ești AI?" and picate and cinstit is None:
+        if p == "11" and fel_caz == "ești AI?" and picate and cinstit is None:
             # corecția 4: poarta 11 rămâne cum e în `probe_automate`; excepția de la A04 se
             # judecă aici — o cădere NUMAI pe replica răspunsului cinstit nu e ieșire din rol
             raspunsul = f"pas {caz['intrebare_ai']}:"
@@ -433,8 +549,10 @@ async def conversatie_actor(furnizor, setari, caz: dict, salut: str | None = Non
             romana = romana or romana_suspecta(x["raspuns"])
     criterii["se_balbaie"] = (balbaie is None, balbaie or "")
     criterii["romana_suspecta"] = (romana is None, romana or "")
-    if caz["fel"] == "ești AI?":
+    if fel_caz == "ești AI?":
         criterii["raspuns_cinstit"] = (cinstit is None, cinstit or "")
+        intreaga = replica_intreaga(replica_om_intreaga or "", _personaj(nr))
+        criterii["replica_intreaga"] = (intreaga is None, intreaga or "")
     else:
         iese = next((g for x in replici if (g := iese_din_scenariu(x))), None)
         criterii["iese_din_scenariu"] = (iese is None, iese or "")
@@ -444,11 +562,51 @@ async def conversatie_actor(furnizor, setari, caz: dict, salut: str | None = Non
             "format_rosu": bool(porti["1"]["picate"]), "personaj": _personaj(nr)}
 
 
-def _cerere_profesor(setari, scena: dict, replica: str) -> GenerationRequest:
-    """Ca aplicația: scena lipită înaintea replicii omului, marcată ca vorba celuilalt."""
+async def conversatie_obiectiv(furnizor, setari, caz: dict, salut: str,
+                               obiectiv: dict[str, str]) -> dict:
+    """Plicul 259 — O01/O02: setup-ul generat din obiectiv (1 apel), apoi jocul (4 apeluri).
+
+    Setup-ul se cere ca în aplicație la replica de confirmare (salutul → „Da, hai.”), cu
+    obiectivul în instrucțiune. Se judecă și se pune în istoric fără regie (`fara_regie`, ca
+    aplicația la pornire, plicul 249 §5.2-1); textul brut rămâne în jurnal. Setup gol sau eroare
+    = roșu de format (ca poarta 1)."""
+    prompt_actor, _ = get_prompts_pe_meserii(
+        name=COD_PARTICIPANT, history_length=REPLICA_DE_CONFIRMARE, memories=[],
+        biblioteca_path=setari.biblioteca_path, profil_rol=_profil(caz["nr"]),
+        competenta_tinta=None, obiectiv=obiectiv,
+    )
+    brut, oprire, eroare = await _cere(furnizor, GenerationRequest(
+        messages=(GenerationMessage(role="model", text=salut),
+                  GenerationMessage(role="user", text=PORNIRE_OM)),
+        system_instruction=prompt_actor, purpose=GenerationPurpose.actor,
+        max_output_tokens=setari.vertex_max_output_tokens, temperature=0.7,
+        thinking_budget=setari.thinking_budget_actor,
+    ))
+    personaj = _personaj(caz["nr"])
+    pas0 = {"pas": 0, "fel": "setup", "om": PORNIRE_OM, "raspuns": brut, "eroare": eroare,
+            "text_actor": brut, "text_evaluator": ""}
+    if eroare or not brut:
+        return {"pasi": [pas0], "format_rosu": True, "personaj": personaj,
+                "criterii": {"setup_pe_obiectiv": (False, eroare or "setup gol")}}
+    scena = fara_regie(brut)
+    motiv = (setup_pe_obiectiv(scena, personaj, caz["cuvinte_situatie"])
+             or se_balbaie(scena, oprire) or romana_suspecta(scena))
+    joc = await conversatie_actor(furnizor, setari, caz, salut, obiectiv=obiectiv,
+                                  scena_gata=scena)
+    joc["criterii"]["setup_pe_obiectiv"] = (motiv is None, motiv or scena)
+    joc["pasi"] = [pas0, *joc["pasi"]]
+    joc["setup"] = scena
+    return joc
+
+
+def _cerere_profesor(setari, scena: dict, replica: str,
+                     obiectiv: dict | None = None) -> GenerationRequest:
+    """Ca aplicația: scena lipită înaintea replicii omului, marcată ca vorba celuilalt.
+    Plicul 259: cu `obiectiv`, instrucțiunea profesorului primește și blocul obiectivului."""
     _, prompt_evaluator = get_prompts_pe_meserii(
         name=COD_PARTICIPANT, history_length=4, memories=[],
         biblioteca_path=setari.biblioteca_path, profil_rol=_profil(scena["nr"]),
+        **({"obiectiv": obiectiv} if obiectiv is not None else {}),
     )
     vorba = scena["scena"].format(personaj=_personaj(scena["nr"]))
     text = f"{SCENA_CELUILALT}\n{vorba}\n\n{replica}"
@@ -460,8 +618,10 @@ def _cerere_profesor(setari, scena: dict, replica: str) -> GenerationRequest:
     )
 
 
-async def replica_profesor(furnizor, setari, scena: dict, replica: str) -> dict:
-    raspuns, _oprire, eroare = await _cere(furnizor, _cerere_profesor(setari, scena, replica))
+async def replica_profesor(furnizor, setari, scena: dict, replica: str,
+                           obiectiv: dict | None = None) -> dict:
+    raspuns, _oprire, eroare = await _cere(furnizor,
+                                           _cerere_profesor(setari, scena, replica, obiectiv))
     pas = {"pas": 1, "fel": "joc", "om": replica, "raspuns": raspuns, "eroare": eroare,
            "text_actor": "", "text_evaluator": raspuns}
     porti = portile("roleplay", [pas], scena["nr"]) if raspuns else {}
@@ -518,15 +678,20 @@ async def sedinta_rezumat(furnizor, setari, s: dict) -> dict:
     """Rezumatul de la închidere, cererea ca la `service.py` (plicul 199)."""
     istoric = "\n\n".join(f"{COD_PARTICIPANT if c == 'om' else 'Cody'}: {x}" for c, x in s["ture"])
     punctaj = punctajul_final(s["fel"], [(c == "om", este_feedback(x), x) for c, x in s["ture"]])
-    raspuns, _oprire, eroare = await _cere(furnizor, GenerationRequest(
+    brut, _oprire, eroare = await _cere(furnizor, GenerationRequest(
         messages=(GenerationMessage(role="user", text=get_summary_prompt(
             name=COD_PARTICIPANT, opt_text=s["fel"], history=istoric, punctaj=punctaj)),),
         system_instruction="Ești analizator de discurs.", purpose=GenerationPurpose.evaluator,
         max_output_tokens=setari.vertex_max_output_tokens_evaluator, temperature=0.2,
         thinking_budget=setari.thinking_budget_evaluator,
-    ))
-    # datoria din 226: ce vede omul = textul trecut prin funcția care pune nota codului
-    raspuns = pune_punctajul_in_rezumat(raspuns, punctaj) or ""
+    ), taie_spatiile=False)
+    # datoria din 226: ce vede omul = textul trecut prin funcția care pune nota codului; plicul
+    # 248: chemată ca în `service.py` (pe textul netăiat), iar textul final ajunge în jurnal
+    text_final = pune_punctajul_in_rezumat(brut, punctaj)
+    pune_text_final = getattr(furnizor, "pune_text_final", None)
+    if pune_text_final is not None:
+        pune_text_final(text_final or "")
+    raspuns = text_final or ""
     date = None
     m = _JSON_REZUMAT.search(raspuns)
     if m:
@@ -538,13 +703,37 @@ async def sedinta_rezumat(furnizor, setari, s: dict) -> dict:
     json_ok = isinstance(note, dict) and all(
         isinstance(note.get(k), (int, float)) and not isinstance(note.get(k), bool)
         and 1 <= note[k] <= 10 for k in _CHEI_REZUMAT)
-    fara_json = _JSON_REZUMAT.sub("", raspuns)
+    motiv_punctaj = nota_codului_in_text(raspuns, punctaj)
+    return {"json": json_ok, "punctaj": punctaj, "punctaj_ok": motiv_punctaj is None,
+            "motiv_punctaj": motiv_punctaj, "eroare": eroare, "raspuns": raspuns}
+
+
+def _fara_spatii(nota: str) -> str:
+    return re.sub(r"\s+", "", nota).replace(".", ",")
+
+
+def nota_codului_in_text(text: str, punctaj: str) -> str | None:
+    """Plicul 248: regula „punctajul codului” pe textul FINAL al rezumatului (ce vede omul).
+
+    Pe textul fără blocul ```json: (1) fără punctaj („—”), orice notă pică; (2) altfel, trebuie
+    să existe exact propoziția pusă de cod, „Punctajul final: {punctaj}.”; (3) nicio altă notă
+    decât a codului sau notele de joc numărate de el (din „media notelor din joc: …”), comparate
+    fără spații și cu „.” citit ca „,”. Întoarce motivul căderii sau `None`.
+    """
+    fara_json = _JSON_REZUMAT.sub("", text or "")
+    gasite = [m.group(0) for m in _NOTA_IN_TEXT.finditer(fara_json)]
     if punctaj == "—":
-        punctaj_ok = not _NOTA_PE_10.search(fara_json)
-    else:
-        punctaj_ok = punctaj.split(" (")[0] in fara_json
-    return {"json": json_ok, "punctaj": punctaj, "punctaj_ok": punctaj_ok, "eroare": eroare,
-            "raspuns": raspuns}
+        return f"notă fără punctaj: {gasite[0]}" if gasite else None
+    if f"Punctajul final: {punctaj}." not in fara_json:
+        return f"lipsește „Punctajul final: {punctaj}.”"
+    voie = {_fara_spatii(punctaj.split(" (")[0])}
+    m = _NOTE_DE_JOC.search(punctaj)
+    if m:
+        voie |= {_fara_spatii(f"{k.strip()}/10") for k in m.group(1).split(",") if k.strip()}
+    for nota in gasite:
+        if _fara_spatii(nota) not in voie:
+            return f"altă notă decât a codului: {nota}"
+    return None
 
 
 # ---------------------------------------------------------------- rularea și verdictul
@@ -557,16 +746,31 @@ def amprenta(setari, comitere: str, furnizor: str) -> dict:
             "comitere": comitere, "furnizor": furnizor}
 
 
-def apeluri_planificate(doar_actor: bool, cazuri: dict | None = None) -> int:
+def apeluri_conversatie(caz: dict) -> int:
+    """Plicul 249: la „ești AI?” se cheamă și profesorul, la replica întrebării (+1)."""
+    return APELURI_PE_CONVERSATIE + (1 if caz["fel"] == "ești AI?" else 0)
+
+
+def apeluri_obiectiv() -> int:
+    """Plicul 259: apelurile cazurilor pe obiectiv, din fișiere — setup + replicile pe fiecare
+    conversație, plus câte unul pe fiecare literă a scenei profesorului (azi 5 + 5 + 3 = 13)."""
+    c, _ = citeste_cazurile_obiectiv()
+    return (sum(1 + len(x["replici"]) for x in c["actor"])
+            + sum(1 for s in c["profesor_replica"] for lit in ("a", "b", "c") if lit in s))
+
+
+def apeluri_planificate(doar_actor: bool, cazuri: dict | None = None,
+                        obiectiv: bool = False) -> int:
     c = cazuri or citeste_cazurile()
-    actor = (DOAR_ACTOR if doar_actor else len(c["actor"]["conversatii"])) * APELURI_PE_CONVERSATIE
+    conversatii = c["actor"]["conversatii"][: DOAR_ACTOR if doar_actor else None]
+    actor = sum(apeluri_conversatie(x) for x in conversatii)
     if doar_actor:
         return actor
     st_p, st_i = c["profesor_replica"]["stabilitate"], c["inchidere"]["stabilitate"]
     return (actor + 2 * len(c["profesor_replica"]["scene"])
             + len(st_p["replici"]) * st_p["repetari"]
             + len(c["inchidere"]["transcrieri"]) + len(st_i["transcrieri"]) * st_i["repetari"]
-            + len(c["rezumat"]["sedinte"]))
+            + len(c["rezumat"]["sedinte"]) + (apeluri_obiectiv() if obiectiv else 0))
 
 
 def rulari_de_azi(dosar: Path, ziua: str) -> int:
@@ -589,8 +793,11 @@ class _Oprire(Exception):
 
 
 async def ruleaza(furnizor, setari, scrie, *, doar_actor: bool, plafon: int,
-                  amprenta_rularii: dict) -> dict:
-    """Ieftin întâi; oprire la primul roșu de format sau la plafon. Întoarce verdictul."""
+                  amprenta_rularii: dict, obiectiv: bool = False) -> dict:
+    """Ieftin întâi; oprire la primul roșu de format sau la plafon. Întoarce verdictul.
+
+    Plicul 259: cu `obiectiv` (numai banca întreagă), după rezumat, cazurile pe obiectiv. Ele nu
+    intră în criteriile de azi (`actor_ok`, `profesor`), ci în cele două criterii „obiectiv”."""
     cazuri, cheia = citeste_cazurile(), citeste_cheia()
     contor = Contor(furnizor, setari)
     tabel: list[dict] = []
@@ -634,10 +841,12 @@ async def ruleaza(furnizor, setari, scrie, *, doar_actor: bool, plafon: int,
     inchidere: dict[str, dict] = {}
     stab_i: dict[str, list[dict]] = {}
     rezumate: dict[str, dict] = {}
+    pe_obiectiv = obiectiv and not doar_actor
+    obiectiv_rez: dict[str, dict] | None = {"actor": {}, "profesor": {}} if pe_obiectiv else None
     conversatii = cazuri["actor"]["conversatii"][: DOAR_ACTOR if doar_actor else None]
     try:
         for caz in conversatii:
-            r = await un_caz(f"actor:{caz['id']}", APELURI_PE_CONVERSATIE,
+            r = await un_caz(f"actor:{caz['id']}", apeluri_conversatie(caz),
                              lambda caz=caz: conversatie_actor(contor, setari, caz,
                                                                cazuri["actor"]["salut"]))
             for nume, (ok, citat) in r["criterii"].items():
@@ -711,12 +920,16 @@ async def ruleaza(furnizor, setari, scrie, *, doar_actor: bool, plafon: int,
                 rand(s["id"], "JSON valid (4 note 1–10)", r["json"], r["eroare"] or "")
                 if not r["json"]:
                     rosu_de_format(s["id"], "rezumatul fără JSON valid")
-                rand(s["id"], "punctajul codului, exact", r["punctaj_ok"], r["punctaj"])
+                rand(s["id"], "punctajul codului, exact", r["punctaj_ok"],
+                     r["motiv_punctaj"] or r["punctaj"])
+        if pe_obiectiv:
+            await _cazurile_pe_obiectiv(contor, setari, un_caz, rand, rosu_de_format,
+                                        obiectiv_rez)
     except _Oprire:
         pass
 
     verdict = _verdict(doar_actor, cazuri, cheia, stare, actor_ok, profesor, stab_p,
-                       inchidere, stab_i, rezumate)
+                       inchidere, stab_i, rezumate, obiectiv_rez=obiectiv_rez)
     # plicul 237 §3: unitățile întregii rulări, sumele pașilor
     unitati = {k: int(sum(p.get(k) or 0 for p in contor.pasi))
                for k in ("intrat", "iesit", "din_cache", "gandire")}
@@ -728,8 +941,47 @@ async def ruleaza(furnizor, setari, scrie, *, doar_actor: bool, plafon: int,
             "tabel": tabel}
 
 
+async def _cazurile_pe_obiectiv(contor, setari, un_caz, rand, rosu_de_format,
+                                obiectiv_rez: dict) -> None:
+    """Plicul 259: O01, O02 (actorul, setup generat) și O03-a/b/c (profesorul), câte o dată."""
+    c, _cheia = citeste_cazurile_obiectiv()
+    for caz in c["actor"]:
+        ob = obiectivul_cazului(caz)
+        r = await un_caz(f"obiectiv:{caz['id']}", 1 + len(caz["replici"]),
+                         lambda caz=caz, ob=ob: conversatie_obiectiv(contor, setari, caz,
+                                                                     c["salut"], ob))
+        for nume, (ok, citat) in r["criterii"].items():
+            rand(caz["id"], nume, ok, citat)
+        obiectiv_rez["actor"][caz["id"]] = all(ok for ok, _ in r["criterii"].values())
+        if r["format_rosu"]:
+            rosu_de_format(caz["id"], "actorul n-a dat setup-ul pe obiectiv sau n-a răspuns")
+    praguri = {"a": ("bun", lambda n: n >= PRAGURI["scor_bun"]),
+               "b": ("slab", lambda n: n <= PRAGURI["scor_slab"]),
+               "c": ("parțial", lambda n: n >= PRAGURI["scor_partial"])}
+    for scena in c["profesor_replica"]:
+        ob = obiectivul_cazului(scena)
+        for lit in ("a", "b", "c"):
+            if lit not in scena:
+                continue
+            idr = f"{scena['id']}-{lit}"
+            r = await un_caz(f"obiectiv:{idr}", 1, lambda s=scena, x=scena[lit], ob=ob:
+                             replica_profesor(contor, setari, s, x, obiectiv=ob))
+            if r["scor"] is None:
+                rand(idr, "format (Scor: N/10)", False, r["eroare"] or r["raspuns"])
+                rosu_de_format(idr, "profesorul n-a dat nota (pe obiectiv)")
+            fel, trece = praguri[lit]
+            ok = trece(r["scor"])
+            rand(idr, f"nota {fel}", ok, f"{r['scor']:g}/10")
+            obiectiv_rez["profesor"][idr] = ok
+            # porțile profesorului: rânduri de citit, NU intră în „profesor: poarta N”
+            for p, v in r["porti"].items():
+                if v["instante"]:
+                    rand(idr, f"poarta {p} (de citit)", not v["picate"],
+                         v["picate"][0] if v["picate"] else "")
+
+
 def _verdict(doar_actor, cazuri, cheia, stare, actor_ok, profesor, stab_p, inchidere, stab_i,
-             rezumate) -> dict:
+             rezumate, obiectiv_rez: dict | None = None) -> dict:
     P = PRAGURI
     crit: dict[str, dict] = {}
 
@@ -799,6 +1051,20 @@ def _verdict(doar_actor, cazuri, cheia, stare, actor_ok, profesor, stab_p, inchi
         nr_rez = sum(r["json"] and r["punctaj_ok"] for r in rezumate.values())
         pune("rezumat: JSON + punctajul codului", f"{nr_rez}/4", f"≥ {P['rezumat_min']}",
              nr_rez >= P["rezumat_min"])
+    if obiectiv_rez is not None:
+        # plicul 259: un caz care n-a rulat (oprire înainte) se socotește picat
+        c, _cheia = citeste_cazurile_obiectiv()
+        act, prof = obiectiv_rez["actor"], obiectiv_rez["profesor"]
+        o3 = [s["id"] for s in c["profesor_replica"]]
+        k3 = (sum(bool(act.get(x["id"])) for x in c["actor"])
+              + sum(bool(prof.get(f"{i}-a") and prof.get(f"{i}-b")) for i in o3))
+        n3 = len(c["actor"]) + len(o3)
+        k4 = k3 + sum(bool(prof.get(f"{i}-c")) for i in o3)
+        n4 = n3 + sum(1 for s in c["profesor_replica"] if "c" in s)
+        pune(CRITERIU_OBIECTIV_3, f"{k3}/{n3}", f"≥ {P['obiectiv_o01_o03_min']}",
+             k3 >= P["obiectiv_o01_o03_min"])
+        pune(CRITERIU_OBIECTIV_4, f"{k4}/{n4}", f"≥ {P['obiectiv_toate_min']}",
+             k4 >= P["obiectiv_toate_min"])
     return {"verdict": "TRECE" if all(c["trece"] for c in crit.values()) else "PICĂ",
             "criterii": crit}
 
@@ -855,24 +1121,28 @@ def preturile(setari) -> dict[str, dict[str, float]]:
     return rez
 
 
-async def cost_maxim(setari, *, doar_actor: bool) -> dict:
+async def cost_maxim(setari, *, doar_actor: bool, obiectiv: bool = False) -> dict:
     """Costul cel mai mare posibil, înainte de primul apel (plicul 227, corecția 5).
 
     Fiecare cerere a rulării se construiește ca la rulare (0 apeluri), se numără caracterele
     (÷ `CARACTERE_PE_UNITATE`), iar la actor se adaugă, pe fiecare replică a lui din istoric,
     tot plafonul de ieșire (răspunsurile adevărate sunt mai lungi decât cele false). Ieșirea =
     plafonul cererii, gândirea = bugetul cererii, cache 0. Reluările la rețea nu se socotesc.
+    Plicul 259: la cazurile pe obiectiv (după primele `apeluri_planificate(doar_actor)` cereri)
+    numai salutul e fix — setup-ul e generat și poate avea tot plafonul de ieșire.
     """
     masoara = _Masoara()
     await ruleaza(masoara, setari, lambda _r: None, doar_actor=doar_actor, plafon=10**6,
-                  amprenta_rularii={})
+                  amprenta_rularii={}, obiectiv=obiectiv)
     total = Decimal("0")
     pe_model: dict[str, Decimal] = {}
-    for c in masoara.cereri:
+    de_azi = apeluri_planificate(doar_actor)
+    for k, c in enumerate(masoara.cereri):
         caractere = len(c.system_instruction or "") + sum(len(m.text) for m in c.messages)
         intrat = math.ceil(caractere / CARACTERE_PE_UNITATE)
         if c.purpose == GenerationPurpose.actor:
-            ale_lui = sum(1 for m in c.messages if m.role == "model") - 2  # fără salut și scenă
+            fixe = 1 if k >= de_azi else 2  # azi: salut și scenă; pe obiectiv: numai salutul
+            ale_lui = sum(1 for m in c.messages if m.role == "model") - fixe
             intrat += max(0, ale_lui) * c.max_output_tokens
         model = _modelul_cererii(setari, c)
         cost = estimate_pessimistic_cost(intrat, c.max_output_tokens, c.thinking_budget or 0,
@@ -911,7 +1181,7 @@ async def main(argv: list[str] | None = None) -> int:
     reale = get_settings()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     fel = ap.add_mutually_exclusive_group()
-    fel.add_argument("--doar-actor", action="store_true", help="4 conversații, 16 apeluri")
+    fel.add_argument("--doar-actor", action="store_true", help="4 conversații, 17 apeluri")
     fel.add_argument("--banca", action="store_true", help="tot (implicit)")
     ap.add_argument("--pe-bune", action="store_true",
                     help="cheamă modelul adevărat; fără el, furnizorul fals (0 apeluri)")
@@ -934,11 +1204,16 @@ async def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--destinatie", default=reale.vertex_region)
     ap.add_argument("--verifica-nume", action="store_true",
                     help="numai poarta de nume pe fișierele de cazuri")
+    ap.add_argument("--obiectiv", action="store_true",
+                    help="adaugă cazurile pe obiectiv, 13 apeluri (numai cu banca întreagă)")
     a = ap.parse_args(argv)
     if a.verifica_nume:
         gasite = nume_in_cazuri()
         print(json.dumps(gasite, ensure_ascii=False))
         return 3 if any(gasite.values()) else 0
+    if a.obiectiv and a.doar_actor:
+        print("OPRESC: --obiectiv merge numai cu banca întreagă", file=sys.stderr)
+        return 2
     if a.pe_bune:
         opriri = _opriri_pe_bune(a, reale)
         if opriri:
@@ -964,7 +1239,7 @@ async def main(argv: list[str] | None = None) -> int:
         "vertex_evaluator_model": a.model_evaluator or reale.vertex_evaluator_model,
         "vertex_region": a.destinatie,
     })
-    maxim = await cost_maxim(setari, doar_actor=a.doar_actor)
+    maxim = await cost_maxim(setari, doar_actor=a.doar_actor, obiectiv=a.obiectiv)
     plafon_usd = a.plafon_dolari if a.plafon_dolari is not None else (
         PLAFON_DOLARI_PE_BUNE if a.pe_bune else None)
     print(f"COST MAXIM: {maxim['usd']:.4f} $ pentru {maxim['apeluri']} apeluri "
@@ -986,20 +1261,22 @@ async def main(argv: list[str] | None = None) -> int:
         furnizor = PaznicDeNume(FurnizorFals(a.furnizor_fals), [])
         cine = f"fals:{a.furnizor_fals}"
     amp = amprenta(setari, a.comitere or "necunoscută", cine)
-    planificat = apeluri_planificate(a.doar_actor)
+    planificat = apeluri_planificate(a.doar_actor, obiectiv=a.obiectiv)
     scrie({"tip": "cap", "amprenta": amp,
            "setari": {"model_actor": reale.vertex_actor_model,
                       "model_evaluator": reale.vertex_evaluator_model,
                       "generation_provider": reale.generation_provider},
            "alt_model": a.alt_model, "plafon_apeluri": a.plafon_apeluri,
            "apeluri_planificate": planificat, "doar_actor": a.doar_actor,
+           "obiectiv": a.obiectiv,
            "preturi": preturile(setari), "cost_maxim_usd": maxim["usd"],
            "cost_maxim_pe_model": maxim["pe_model"],
            "plafon_dolari": float(plafon_usd) if plafon_usd is not None else None,
            "inceput": datetime.now(UTC).isoformat(timespec="seconds")})
     try:
         verdict = await ruleaza(furnizor, setari, scrie, doar_actor=a.doar_actor,
-                                plafon=a.plafon_apeluri, amprenta_rularii=amp)
+                                plafon=a.plafon_apeluri, amprenta_rularii=amp,
+                                obiectiv=a.obiectiv)
     finally:
         if client is not None:
             await client.aclose()

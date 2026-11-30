@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from codrut.api.dependencies import current_principal, db_session
 from codrut.core.config import Settings, get_settings
+from codrut.core.errors import DomainError
+from codrut.modules.companies.access import require_project_trainer
 from codrut.modules.companies.models import ParticipantProfile
 from codrut.modules.companies.policies import require_trainer_principal
 from codrut.modules.identity.models import UserRole
@@ -16,7 +20,14 @@ from codrut.modules.identity.schemas import SessionPrincipal
 from codrut.modules.practice.acord import da_acordul, starea_acordului
 from codrut.modules.practice.dashboard_service import PracticeDashboardService
 from codrut.modules.practice.evolution_service import PracticeEvolutionService
+from codrut.modules.practice.generation_provider import build_generation_provider
+from codrut.modules.practice.objective_service import (
+    alege,
+    alegerea_mea,
+    lista_obiectivelor,
+)
 from codrut.modules.practice.person_service import PracticePersonService
+from codrut.modules.practice.replica_zilei import starea_zilei, trimite_replica
 from codrut.modules.practice.room_service import (
     PracticeInvitationsService,
     PracticeRoomService,
@@ -25,8 +36,13 @@ from codrut.modules.practice.schemas import (
     PointsEarnedItem,
     PracticeConsentRequest,
     PracticeConsentResponse,
+    PracticeDailyReplyRequest,
+    PracticeDailyReplyResponse,
     PracticeDashboardResponse,
     PracticeEvolutionResponse,
+    PracticeObjectiveChoiceResponse,
+    PracticeObjectiveChooseRequest,
+    PracticeObjectivesResponse,
     PracticePersonResponse,
     PracticeRoomResponse,
     PracticeSessionCreateRequest,
@@ -90,6 +106,7 @@ async def start_practice_session(
         project_id=payload.project_id,
         kind=payload.kind,
         scenario_id=payload.scenario_id,
+        pe_obiectiv=payload.pe_obiectiv,
     )
     await session.commit()
     return await _raspuns_de_pornire(session, practice_session, prima_replica)
@@ -117,6 +134,13 @@ async def start_trainer_practice_session(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Not Found",
+        )
+    await require_project_trainer(session, principal, payload.project_id)
+    # Plicul 244: trainerul nu are obiectiv.
+    if payload.pe_obiectiv:
+        raise DomainError(
+            "Pe obiectiv exersează numai participantul.",
+            code="obiectiv_numai_pentru_participant",
         )
 
     service = PracticeSessionService(session=session, settings=settings)
@@ -326,6 +350,83 @@ async def give_practice_consent(
     return PracticeConsentResponse(**stare)
 
 
+# ---- obiectivele de aplicare (plicul 230, L1-P1) ----
+# Numai ale omului, pentru el însuși: omul se caută ca la acord. Nicio rută de trainer/HR nu
+# primește alegerea cuiva; în jurnal nu se scrie nimic despre ea.
+
+
+@router.get("/projects/{project_id}/obiective", response_model=PracticeObjectivesResponse)
+async def get_practice_objectives(
+    project_id: UUID,
+    principal: Annotated[SessionPrincipal, Depends(current_principal)],
+    session: Annotated[AsyncSession, Depends(db_session)],
+) -> PracticeObjectivesResponse:
+    """Lista de obiective a proiectului (goală dacă proiectul nu are una)."""
+    return PracticeObjectivesResponse(**await lista_obiectivelor(session, principal, project_id))
+
+
+@router.get("/projects/{project_id}/obiectiv", response_model=PracticeObjectiveChoiceResponse)
+async def get_my_practice_objective(
+    project_id: UUID,
+    principal: Annotated[SessionPrincipal, Depends(current_principal)],
+    session: Annotated[AsyncSession, Depends(db_session)],
+) -> PracticeObjectiveChoiceResponse:
+    """Obiectivul ales de om pe proiect, data primei alegeri și istoricul."""
+    return PracticeObjectiveChoiceResponse(**await alegerea_mea(session, principal, project_id))
+
+
+@router.post("/projects/{project_id}/obiectiv", response_model=PracticeObjectiveChoiceResponse)
+async def choose_practice_objective(
+    project_id: UUID,
+    payload: PracticeObjectiveChooseRequest,
+    principal: Annotated[SessionPrincipal, Depends(current_principal)],
+    session: Annotated[AsyncSession, Depends(db_session)],
+) -> PracticeObjectiveChoiceResponse:
+    """Omul își alege obiectivul; alegerea veche rămâne în istoric."""
+    stare = await alege(session, principal, project_id, payload.objective_id)
+    await session.commit()
+    return PracticeObjectiveChoiceResponse(**stare)
+
+
+# ---- „O replică pe zi” (plicul 236, L2-P1) ----
+# Numai ale omului, pentru el însuși: omul se caută ca la acord, cu aceleași verificări ca la
+# pornirea unei ședințe. Nicio rută de trainer/HR nu primește nimic despre replica zilei; în
+# jurnal nu se scrie nimic despre ea.
+
+
+@router.get("/projects/{project_id}/replica-zilei", response_model=PracticeDailyReplyResponse)
+async def get_daily_reply(
+    project_id: UUID,
+    principal: Annotated[SessionPrincipal, Depends(current_principal)],
+    session: Annotated[AsyncSession, Depends(db_session)],
+) -> PracticeDailyReplyResponse:
+    """Situația zilei, replica de azi (dacă există) și seria."""
+    stare = await starea_zilei(session, principal, project_id, acum=datetime.now(UTC))
+    await session.commit()
+    return PracticeDailyReplyResponse(**stare)
+
+
+@router.post("/projects/{project_id}/replica-zilei", response_model=PracticeDailyReplyResponse)
+async def submit_daily_reply(
+    project_id: UUID,
+    payload: PracticeDailyReplyRequest,
+    principal: Annotated[SessionPrincipal, Depends(current_principal)],
+    session: Annotated[AsyncSession, Depends(db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> PracticeDailyReplyResponse:
+    """Omul trimite replica zilei; profesorul de azi îi răspunde."""
+    redis = Redis.from_url(settings.redis_url, decode_responses=True)
+    try:
+        stare = await trimite_replica(
+            session, principal, project_id, payload.situation_id, payload.replica,
+            profesor=build_generation_provider(settings), settings=settings, redis=redis,
+            acum=datetime.now(UTC),
+        )
+    finally:
+        await redis.aclose()
+    return PracticeDailyReplyResponse(**stare)
+
+
 # ---- configurarea exersarii pe un proiect de training (plic 29, punctele 4 si 6) ----
 # Pana acum niciun punct al aplicatiei nu crea `practice_program_settings`; randul se
 # punea de mana, cu un script. Rutele astea inchid ocolul: trainerul alege tema, bifeaza
@@ -350,7 +451,7 @@ async def get_practice_setup(
     session: Annotated[AsyncSession, Depends(db_session)],
 ) -> PracticeSetupResponse:
     """Cum e configurata exersarea pe proiect: tema si competentele bifate."""
-    require_trainer_principal(principal)
+    await require_project_trainer(session, principal, project_id)
     return PracticeSetupResponse(**await PracticeSetupService(session).get_setup(project_id))
 
 
@@ -362,7 +463,7 @@ async def configure_practice_setup(
     session: Annotated[AsyncSession, Depends(db_session)],
 ) -> PracticeSetupResponse:
     """Configureaza exersarea si scrie competentele alese. Se poate reveni oricand."""
-    require_trainer_principal(principal)
+    await require_project_trainer(session, principal, project_id)
     result = await PracticeSetupService(session).configure(
         project_id=project_id,
         theme_id=payload.theme_id,
@@ -370,6 +471,7 @@ async def configure_practice_setup(
         is_enabled=payload.is_enabled,
         max_sessions_per_day=payload.max_sessions_per_day,
         quiz_enabled=payload.quiz_enabled,
+        objective_catalog=payload.objective_catalog,
     )
     await session.commit()
     return PracticeSetupResponse(**result)
@@ -382,7 +484,7 @@ async def get_project_evolution(
     session: Annotated[AsyncSession, Depends(db_session)],
 ) -> PracticeEvolutionResponse:
     """Evolutia competentelor pe echipa — fila trainerului la proiectele de training."""
-    require_trainer_principal(principal)
+    await require_project_trainer(session, principal, project_id)
     date = await PracticeEvolutionService(session).project_evolution(project_id)
     return PracticeEvolutionResponse(**date)
 
@@ -394,7 +496,7 @@ async def get_project_room(
     session: Annotated[AsyncSession, Depends(db_session)],
 ) -> PracticeRoomResponse:
     """Camera de training — ecranul proiectului, cu toate sectiunile lui."""
-    require_trainer_principal(principal)
+    await require_project_trainer(session, principal, project_id)
     return PracticeRoomResponse(**await PracticeRoomService(session).project_room(project_id))
 
 
@@ -409,7 +511,7 @@ async def get_project_person(
     session: Annotated[AsyncSession, Depends(db_session)],
 ) -> PracticePersonResponse:
     """Pagina omului — al doilea ecran al camerei de training."""
-    require_trainer_principal(principal)
+    await require_project_trainer(session, principal, project_id)
     date = await PracticePersonService(session).person(project_id, profile_id)
     return PracticePersonResponse(**date)
 
@@ -427,7 +529,7 @@ async def add_trainer_note(
     session: Annotated[AsyncSession, Depends(db_session)],
 ) -> TrainerNoteItem:
     """Nota trainerului despre un participant. Andrei scrie, se salveaza."""
-    require_trainer_principal(principal)
+    await require_project_trainer(session, principal, project_id)
     nota = await PracticePersonService(session).add_note(
         project_id, profile_id, principal.user_id, payload.note,
     )
@@ -445,7 +547,7 @@ async def list_training_invitations(
     session: Annotated[AsyncSession, Depends(db_session)],
 ) -> list[TrainingInvitationItem]:
     """Cine e invitat, cine a intrat, cine a facut testul de intrare."""
-    require_trainer_principal(principal)
+    await require_project_trainer(session, principal, project_id)
     randuri = await PracticeInvitationsService(session).statuses(project_id)
     return [TrainingInvitationItem(**r) for r in randuri]
 
@@ -466,7 +568,7 @@ async def send_training_invitations(
     proiect de training n-o are — de aceea trainingul are calea lui. Linkul se
     intoarce si cand emailul nu pleaca.
     """
-    require_trainer_principal(principal)
+    await require_project_trainer(session, principal, project_id)
     randuri = await PracticeInvitationsService(session).send(
         project_id,
         payload.participant_profile_ids,

@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Enum,
     ForeignKey,
@@ -234,6 +235,9 @@ class PracticeProgramSettings(TimestampMixin, Base):
         nullable=False,
         default=Decimal("3.00"),
     )
+    # Lista de obiective de aplicare a proiectului (plicul 230): cheia unui catalog din
+    # `practice_objectives`. Gol = proiectul nu are obiective (toate proiectele de dinainte).
+    objective_catalog: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
 
 class PracticeSession(TimestampMixin, Base):
@@ -288,12 +292,20 @@ class PracticeSession(TimestampMixin, Base):
     )
     turn_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     prompt_version: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # Plicul 244: sesiunea pornită „pe obiectiv” rămâne pe obiectivul cu care a pornit.
+    objective_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("practice_objectives.id", ondelete="RESTRICT"),
+        index=True,
+        nullable=True,
+    )
 
 
 class PracticeTurn(TimestampMixin, Base):
     __tablename__ = "practice_turns"
     __table_args__ = (
         UniqueConstraint("session_id", "ordinal", name="uq_practice_turns_session_id_ordinal"),
+        # Plicul 247: numele final îl dă convenția — ck_practice_turns_evaluare_stare.
+        CheckConstraint("evaluare_stare IN ('vine','gata','lipsa')", name="evaluare_stare"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -336,6 +348,26 @@ class PracticeTurn(TimestampMixin, Base):
         index=True,
         nullable=False,
     )
+    # Plicul 247: NULL = drumul vechi; vine = nota e în lucru; gata = scrisă; lipsa = profesorul
+    # a căzut.
+    evaluare_stare: Mapped[str | None] = mapped_column(String(8), nullable=True)
+
+    @property
+    def evaluare_vine(self) -> bool:
+        """Nota e încă în lucru — numai cât e plauzibil s-o mai aștepte ecranul (plicul 247).
+
+        Un rând rămas „vine” după o repornire a serverului nu ține ecranul la nesfârșit: după
+        limita profesorului + 30 s, nu mai „vine”.
+        """
+        if self.evaluare_stare != "vine" or self.created_at is None:
+            return False
+        from codrut.core.config import get_settings
+
+        cat = get_settings().vertex_timeout_evaluator_replica_seconds + 30
+        creat = self.created_at
+        if creat.tzinfo is None:
+            creat = creat.replace(tzinfo=UTC)
+        return datetime.now(UTC) - creat < timedelta(seconds=cat)
 
 
 class PracticeOutcome(TimestampMixin, Base):
@@ -449,6 +481,17 @@ class PracticeBudgetReservation(TimestampMixin, Base):
     )
     session_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("practice_sessions.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    # Plicul 250: al cui e consumul când nu e ședință (replica zilei). Gol la rezervările
+    # ședințelor și la tot ce exista înainte.
+    participant_profile_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "participant_profiles.id",
+            ondelete="SET NULL",
+            name="fk_practice_budget_reservations_participant_profile_id",
+        ),
         index=True,
         nullable=True,
     )
@@ -655,3 +698,134 @@ class PracticeConsent(TimestampMixin, Base):
     )
     text_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class PracticeObjective(TimestampMixin, Base):
+    """Un obiectiv de aplicare dintr-un catalog (lista unui training) — plicul 230.
+
+    Textele vin din `obiective/<catalog>.json`, aprobate de Andrei; le încarcă migrarea.
+    """
+
+    __tablename__ = "practice_objectives"
+    __table_args__ = (
+        UniqueConstraint("catalog", "order_index", name="uq_practice_objectives_catalog_order"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    catalog: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    catalog_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    order_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    situation: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    success_sign: Mapped[str] = mapped_column(Text, nullable=False)
+    competencies: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+
+
+class PracticeObjectiveChoice(TimestampMixin, Base):
+    """Ce obiectiv și-a ales un om pe un proiect — plicul 230.
+
+    `replaced_at` gol = alegerea curentă (una singură, apărată de indexul unic parțial); la
+    schimbare, alegerea veche primește data înlocuirii și rămâne în istoric. Fără nume, fără text.
+    """
+
+    __tablename__ = "practice_objective_choices"
+    __table_args__ = (
+        Index(
+            "uq_practice_objective_choices_current",
+            "participant_profile_id",
+            "project_id",
+            unique=True,
+            postgresql_where=text("replaced_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    participant_profile_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("participant_profiles.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("company_projects.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    objective_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("practice_objectives.id", ondelete="RESTRICT"),
+        index=True,
+        nullable=False,
+    )
+    chosen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    replaced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PracticeDailySituation(TimestampMixin, Base):
+    """O situație pentru „O replică pe zi”, legată de un obiectiv — plicul 236 (L2-P1).
+
+    Textele vin din `obiective/situatii-comunicare-asertiva.json`, aprobate de Andrei; le încarcă
+    migrarea 0073. Fără nume, fără firme.
+    """
+
+    __tablename__ = "practice_daily_situations"
+    __table_args__ = (
+        UniqueConstraint(
+            "objective_id", "order_index", name="uq_practice_daily_situations_objective_order"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    objective_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("practice_objectives.id", ondelete="RESTRICT"),
+        index=True,
+        nullable=False,
+    )
+    order_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    # `is_active` înaintea lui `text`: în corpul clasei, coloana `text` ar acoperi `text()`
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class PracticeDailyReply(TimestampMixin, Base):
+    """Replica zilei a unui om și răspunsul profesorului — plicul 236 (L2-P1).
+
+    Una singură pe om, proiect și zi (ziua în ora României), apărată și de bază. Nota o citește
+    codul din răspunsul profesorului; nu e notă pe competență și nu dă puncte pe Tablou.
+    Nimic de aici nu ajunge la trainer, HR sau șef.
+    """
+
+    __tablename__ = "practice_daily_replies"
+    __table_args__ = (
+        UniqueConstraint(
+            "participant_profile_id", "project_id", "day",
+            name="uq_practice_daily_replies_profile_project_day",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    participant_profile_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("participant_profiles.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("company_projects.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    situation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("practice_daily_situations.id", ondelete="RESTRICT"),
+        index=True,
+        nullable=False,
+    )
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    reply_text: Mapped[str] = mapped_column(Text, nullable=False)
+    teacher_text: Mapped[str] = mapped_column(Text, nullable=False)
+    score: Mapped[Decimal | None] = mapped_column(Numeric(3, 1), nullable=True)
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6), nullable=True)
+    prompt_version: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
