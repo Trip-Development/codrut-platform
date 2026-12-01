@@ -53,6 +53,7 @@ from codrut.modules.practice.pricing import estimate_pessimistic_cost
 from codrut.modules.practice.prompts import (
     _NOTA_DIN_JOC,
     CODY_PROMPT_VERSION,
+    cu_esti_ai_la_replica_zilei,
     cu_incheierea_replicii_zilei,
     get_prompts_pe_meserii,
 )
@@ -61,7 +62,8 @@ from codrut.modules.practice.scoring import ziua_in_romania
 from codrut.modules.practice.service import SCENA_CELUILALT
 
 # peste pașii de pornire 1–2, deci fără regulile de salut și de confirmare; instrucțiunea
-# profesorului e cea de la exersare, neschimbată, plus încheierea zilei la final (plicul 260)
+# profesorului e cea de la exersare, neschimbată, plus încheierea zilei și «ești AI?» la final
+# (plicurile 260, 270)
 PAS_DE_JOC = 3
 
 # plicul 267: răspunsurile din fundal, ținute ca să nu le ia colectorul (ca la 247)
@@ -390,6 +392,7 @@ async def trimite_replica(
             profil_rol=None,
         )
         instructiunea = cu_incheierea_replicii_zilei(instructiunea)  # plicul 260
+        instructiunea = cu_esti_ai_la_replica_zilei(instructiunea)  # plicul 270
         cerere = GenerationRequest(
             messages=(
                 GenerationMessage(

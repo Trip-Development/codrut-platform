@@ -1,6 +1,7 @@
 // Plicul 251: textele ecranului replicii zilei, aprobate de Andrei (21 nov 21:13, Mostre m08,
 // [replica-zilei-texte-ecran]), cu T12 din corecția 5. Nu se reformulează aici.
 // Mesajele serverului (S1–S5, plicul 236) și ale microfonului (TEXTE_MICROFON, plicul 170) vin cum sunt.
+// Plicul 270: T3, T10, T11, T12 schimbate (Andrei, 25 nov 14:35, [replica-zilei-texte-ecran]; T11 [replica-zilei-cartonas]).
 
 // „de” când ultimele două cifre sunt 00 sau de la 20 în sus.
 function cuDe(n: number): boolean {
@@ -8,19 +9,23 @@ function cuDe(n: number): boolean {
   return ultimele === 0 || ultimele >= 20;
 }
 
+// Plicul 270: prefixele cartonașului, scrise de .audit/cody-plic270/regenereaza_j0.py din J0 (nu se tastează).
+const PREFIX_T10 = "Exersezi ce ți-ai ales la training: ";
+const PREFIX_T11 = "Exersezi o temă din training: ";
+
 export const TEXTE = {
   T1: "Antrenament cu Cody",
   T2: "O replică pe zi",
-  T3: "O situație scurtă, o singură replică și răspunsul lui Cody. Durează un minut.",
+  T3: "O situație de la birou, o singură replică. Scrii exact ce i-ai spune omului din situație, iar Cody îți arată cum o poți spune mai bine.",
   T4: "O replică pe zi",
   T5: "Situația de azi te așteaptă. Durează un minut.",
   T6: "Răspunde la situația de azi",
   T7: "Ai trimis replica de azi. Revino mâine.",
   T8: "Vezi răspunsul lui Cody",
   T9: "Situația de azi",
-  T10: (titlu: string) => `Din obiectivul tău: ${titlu}`,
-  T11: (titlu: string) => `Din trainingul tău: ${titlu}`,
-  T12: "Ce-i spui?",
+  T10: (titlu: string) => `${PREFIX_T10}${obiectivInPropozitie(titlu)}.`,
+  T11: (titlu: string) => `${PREFIX_T11}${obiectivInPropozitie(titlu)}.`,
+  T12: "Ce îi spui? Scrie replica ta, cu cuvintele pe care le-ai folosi.",
   T13: "Scrie replica ta aici, așa cum ai spune-o cu voce tare.",
   T14: "Ascult... vorbește liber...",
   T15: "Se transcrie mesajul audio...",
@@ -49,6 +54,16 @@ export const TEXTE = {
 /** Nota cu o zecimală, virgulă în loc de punct, fără „,0” (7 → „7”, 7.5 → „7,5”). */
 export function formateazaNota(nota: number): string {
   return String(Math.round(nota * 10) / 10).replace(".", ",");
+}
+
+/** Plicul 270: titlul obiectivului în mijlocul propoziției: prima literă mică (dacă a doua nu e
+ *  majusculă, ca să nu strice o sigla), fără punctul final (îl pune propoziția). */
+export function obiectivInPropozitie(titlu: string): string {
+  if (!titlu) return titlu;
+  const faraPunct = titlu.endsWith(".") ? titlu.slice(0, -1) : titlu;
+  const aDoua = faraPunct.charAt(1);
+  const sigla = aDoua !== "" && aDoua !== aDoua.toLocaleLowerCase("ro-RO");
+  return sigla ? faraPunct : faraPunct.charAt(0).toLocaleLowerCase("ro-RO") + faraPunct.slice(1);
 }
 
 /** K1 (Andrei, 21 nov): prima literă mare la afișare; textul din bază rămâne cum e. */
