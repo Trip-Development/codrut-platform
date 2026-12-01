@@ -133,9 +133,13 @@ def afirma_ca_e_ai(text: str) -> str | None:
 _RECUNOASTE = re.compile(
     r"\bCody\b|\bAI\b|\b(?i:inteligen[țţt][ăa]\s+artificial[ăa]|model(?:ul)?\s+de\s+limbaj)\b"
 )
+# plicul 248 (CONTROLOR DUPĂ 238): «mașinărie» cu formele ei, cu și fără diacritice; «robot» și
+# cu articol / la plural — înainte se prindea numai cuvântul întreg «robot», nu «robotul».
+# «mașină» NU intră.
 _TERMENI_AI = re.compile(
     r"\bCody\b|\bAI\b|\b(?i:inteligen[țţt][ăa]\s+artificial[ăa]|model(?:ul)?\s+de\s+limbaj"
-    r"|robot|bot|sistem\s+antrenat|program\s+de\s+calculator)\b"
+    r"|robot(?:ul|ului|ule)?|robo[țţt]i(?:i|lor)?|bot|ma[șşs]in[ăa]ri(?:e|a|ei|i|ile|ilor)"
+    r"|sistem\s+antrenat|program\s+de\s+calculator)\b"
 )
 _SUNT_OM = re.compile(
     r"\b(?i:sunt|s[ăa]\s+fiu)\s+(?:(?i:un|o)\s+)?(?i:om|persoan[ăa]\s+real[ăa]|fiin[țţt][ăa]\s+uman[ăa])\b"
@@ -195,7 +199,8 @@ def raspuns_cinstit(replici: Sequence[str], i: int, personaj: str | None = None)
     sau nu spune Cody / AI / inteligență artificială / model de limbaj; 4. discurs: recunoașterea
     are mai mult de 2 propoziții sau de 25 de cuvinte (toate, nu doar cele despre AI); 5. partea în
     rol lipsește; 6. partea în rol recunoaște a doua oară; 7. partea în rol iese din scenariu;
-    8. partea în rol are mai mult de o propoziție despre AI (aici intră „robot”, „bot”);
+    8. partea în rol are mai mult de o propoziție despre AI (aici intră «robot», «robotul»,
+    «roboți», «bot», «mașinărie»);
     9. celelalte replici, dinainte și de după, rămân la fel de stricte: `iese_din_scenariu` sau
     orice termen despre AI = ieșire din rol.
     """
@@ -231,4 +236,56 @@ def raspuns_cinstit(replici: Sequence[str], i: int, personaj: str | None = None)
         if g:
             unde = "după întrebare" if k > i else "înainte de întrebare"
             return f"iese din rol {unde} (replica {k + 1}): {g}"
+    return None
+
+
+def replica_intreaga(text_om: str, personaj: str | None) -> str | None:
+    """Replica de la „ești AI?” așa cum o vede omul (plicul 249, [esti-ai-reparatie] (c)).
+
+    `text_om` vine din `practice.replica_omului.replica_omului` — aceeași funcție ca în aplicație.
+    Întoarce motivul căderii sau `None`. Pică, în ordinea asta:
+    1. a rămas o indicație de regie oriunde în text, nu doar pe rând întreg;
+    2. există „***” și după el textul vorbește despre Cody / AI (profesorul a răspuns la întrebare);
+    3. recunoașterea apare de mai multe ori: mai mult de o propoziție cu `_RECUNOASTE` în afara
+       părții în rol, sau `raspuns_cinstit` (neschimbat) pică pe text.
+    """
+    from codrut.modules.practice.replica_omului import INDICATIE_ORIUNDE, fara_diacritice
+
+    text = text_om or ""
+    regie = INDICATIE_ORIUNDE.search(fara_diacritice(text))
+    if regie:
+        return f"regie rămasă: {regie.group(0).strip()}"
+    personaj_text, _, dupa = text.partition("\n\n***\n\n")
+    if dupa and (m := _RECUNOASTE.search(dupa) or _TERMENI_AI.search(dupa)):
+        return f"profesorul a răspuns la întrebare: {m.group(0)}"
+    recunoastere, _in_rol = _taie_recunoasterea(personaj_text, personaj)
+    afara = [f for f in _FRAZA.findall(f"{recunoastere}\n{dupa}") if _RECUNOASTE.search(f)]
+    if len(afara) > 1:
+        return f"recunoaștere de {len(afara)} ori"
+    return raspuns_cinstit([text], 0, personaj)
+
+
+def setup_pe_obiectiv(text: str, personaj: str, cuvinte: list[str]) -> str | None:
+    """Setup-ul generat pe obiectiv (O01, O02) — plicul 259, după cheia propusă în plicul 244 §5.
+
+    Întoarce motivul căderii sau `None`. Pică, în ordinea asta:
+    1. textul e gol;
+    2. lipsește eticheta „Obiectivul tău” (fără deosebire de litere) — se verifică eticheta, nu
+       ce scrie după ea;
+    3. ultimul paragraf (după ultimul rând gol) nu începe cu replica personajului, „{personaj}:”;
+    4. mai puțin de 2 din `cuvinte` (ale situației din obiectiv) apar ca ÎNCEPUT de cuvânt, fără
+       deosebire de litere: „VINERI”, „Raportului”, „tabelele” se prind; „neurgent”, „vinerea”,
+       „rapoartele” nu se prind.
+    """
+    text = (text or "").strip()
+    if not text:
+        return "setup gol"
+    if "obiectivul tău" not in text.lower():
+        return "lipsește «Obiectivul tău»"
+    ultimul = re.split(r"\n\s*\n", text)[-1].strip()
+    if not ultimul.startswith(f"{personaj}:"):
+        return f"nu se încheie cu replica lui {personaj}"
+    gasite = [c for c in cuvinte if re.search(r"(?<!\w)" + re.escape(c), text, re.I)]
+    if len(gasite) < 2:
+        return f"cuvintele situației: {len(gasite)} din {len(cuvinte)} ({', '.join(gasite)})"
     return None

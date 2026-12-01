@@ -3,13 +3,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
 from redis.asyncio import Redis
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from codrut.contracts.generation import (
@@ -45,6 +46,8 @@ from codrut.modules.practice.generation_provider import (
 from codrut.modules.practice.models import (
     OutcomeKind,
     ParticipantMemory,
+    PracticeObjective,
+    PracticeObjectiveChoice,
     PracticeOutcome,
     PracticeProgramSettings,
     PracticeSession,
@@ -69,9 +72,27 @@ from codrut.modules.practice.quotas import (
     ensure_turn_length,
     is_session_turn_limit_reached,
 )
+from codrut.modules.practice.replica_omului import (
+    contine_recunoasterea,
+    fara_recunoastere,
+    fara_regie,
+    sare_nota,
+)
 from codrut.modules.practice.scoring import nivel_din_scor
 
 logger = logging.getLogger(__name__)
+
+# Plicul 247: textul de azi pentru nota lipsă, o singură dată în cod (ambele drumuri îl folosesc).
+EVALUARE_NELIVRATA = "_Evaluare nelivrată. Replica ta e salvată; nota vine data viitoare._"
+
+# Notele care se termină în fundal (plicul 247). Ținute aici ca să nu le ia colectorul.
+_NOTE_IN_LUCRU: set[asyncio.Task] = set()
+
+
+async def asteapta_notele() -> None:
+    """Așteaptă notele în lucru — pentru teste (plicul 247)."""
+    while _NOTE_IN_LUCRU:
+        await asyncio.gather(*list(_NOTE_IN_LUCRU), return_exceptions=True)
 
 # Blocul tehnic pe care `rezumat.md` il cere modelului la finalul sintezei.
 _BLOC_JSON = re.compile(r"```json\s*\{.*?\}\s*```", re.DOTALL)
@@ -152,11 +173,19 @@ class PracticeSessionService:
         redis: Redis | None = None,
         generation_provider: GenerationProvider | None = None,
         settings: Settings | None = None,
+        session_factory=None,
     ) -> None:
         self.session = session
         self.settings = settings or get_settings()
         self._redis = redis
         self._generation_provider = generation_provider
+        # Plicul 247: nota din fundal își deschide altă sesiune — a cererii se închide după
+        # răspuns.
+        if session_factory is None:
+            from codrut.core.database import SessionLocal
+
+            session_factory = SessionLocal
+        self._session_factory = session_factory
 
     @property
     def redis(self) -> Redis:
@@ -231,6 +260,7 @@ class PracticeSessionService:
         project_id: uuid.UUID,
         kind: SessionKind,
         scenario_id: uuid.UUID | None = None,
+        pe_obiectiv: bool = False,
     ) -> tuple[PracticeSession, PracticeTurn | None]:
         """Start a new practice session for a participant after policy and quota checks."""
         # 1. Load project and verify project_type is training
@@ -300,6 +330,39 @@ class PracticeSessionService:
         # schimba, se cere din nou.
         await cere_acordul(self.session, profile.id, project_id)
 
+        # Plicul 244 (L1-P3): „Exersează pe obiectiv”. Serverul ia alegerea CURENTĂ a omului pe
+        # proiect — niciun id de obiectiv nu vine din afară — numai din catalogul proiectului și
+        # numai un obiectiv activ. Sesiunea rămâne pe el, chiar dacă omul își schimbă alegerea.
+        obiectiv_id: uuid.UUID | None = None
+        if pe_obiectiv:
+            if kind != SessionKind.roleplay:
+                raise DomainError(
+                    "Pe obiectiv se exersează numai jocul de rol.",
+                    code="obiectiv_numai_la_joc_de_rol",
+                )
+            obiectiv = (await self.session.execute(
+                select(PracticeObjective)
+                .join(
+                    PracticeObjectiveChoice,
+                    PracticeObjectiveChoice.objective_id == PracticeObjective.id,
+                )
+                .where(
+                    PracticeObjectiveChoice.participant_profile_id == profile.id,
+                    PracticeObjectiveChoice.project_id == project_id,
+                    PracticeObjectiveChoice.replaced_at.is_(None),
+                    PracticeObjective.is_active.is_(True),
+                    PracticeObjective.catalog == program_settings.objective_catalog,
+                )
+            )).scalars().first()
+            if obiectiv is None:
+                raise DomainError("Alege întâi un obiectiv.", code="obiectiv_neales")
+            if not (obiectiv.situation or "").strip():
+                raise DomainError(
+                    "Obiectivul ales nu are o situație de exersat.",
+                    code="obiectiv_fara_situatie",
+                )
+            obiectiv_id = obiectiv.id
+
         # 3bis. „Verificam cat ai retinut" — numai unde trainerul l-a aprins.
         #
         # Plicul 128, partea E, hotararea lui Andrei: quizul e al cursurilor. La team coaching
@@ -335,6 +398,8 @@ class PracticeSessionService:
                 PracticeSession.program_settings_id == program_settings.id,
                 PracticeSession.kind == kind,
                 PracticeSession.scenario_id.is_not_distinct_from(scenario_id),
+                # Plicul 244: o conversație goală obișnuită nu se refolosește „pe obiectiv”.
+                PracticeSession.objective_id.is_not_distinct_from(obiectiv_id),
                 PracticeSession.pack_id == program_settings.active_pack_id,
                 PracticeSession.state == SessionState.open,
                 PracticeSession.started_at >= today_start,
@@ -392,6 +457,7 @@ class PracticeSessionService:
             started_at=now,
             turn_count=0,
             prompt_version=CODY_PROMPT_VERSION,
+            objective_id=obiectiv_id,
         )
         self.session.add(practice_session)
         await self.session.flush()
@@ -461,6 +527,10 @@ class PracticeSessionService:
                     # judeca. Se pune deci inaintea replicii urmatoare a omului, pe rolul
                     # „user" si cu o eticheta: e vorba celuilalt din scena, nu a lui.
                     scena_in_asteptare = (getattr(t, "text_actor", None) or "").strip()
+                    if not continut and contine_recunoasterea(scena_in_asteptare):
+                        # Plicul 249: la rândul de recunoaștere profesorul n-a dat notă; scena
+                        # i se dă fără fraza „Sunt Cody…”, ca să nu răspundă și el la întrebare.
+                        scena_in_asteptare = fara_recunoastere(scena_in_asteptare)
             if (continut or "").strip():
                 mesaje.append(GenerationMessage(role="model", text=continut))
 
@@ -814,6 +884,13 @@ class PracticeSessionService:
             "nr_sesiuni_anterioare": toate,
         }
 
+    async def _obiectivul_sesiunii(self, session_obj: PracticeSession) -> dict[str, str]:
+        """Titlul, situația și semnul obiectivului cu care a pornit sesiunea — plicul 244."""
+        o = (await self.session.execute(
+            select(PracticeObjective).where(PracticeObjective.id == session_obj.objective_id)
+        )).scalar_one()
+        return {"titlu": o.title, "situatie": o.situation, "semn_de_reusita": o.success_sign}
+
     async def _competenta_tinta(
         self,
         profile: ParticipantProfile,
@@ -1037,6 +1114,9 @@ class PracticeSessionService:
             now = datetime.now(UTC)
             expires_at = now + timedelta(days=program_settings.turn_retention_days)
 
+            # Plicul 247: un rând rămas „vine” după o repornire se închide cinstit aici.
+            await self._inchide_notele_ramase(session_id, numai_expirate=True)
+
             # Query existing turns for this session
             stmt_turns = (
                 select(PracticeTurn)
@@ -1133,6 +1213,10 @@ class PracticeSessionService:
             # el, iesit din rol (Andrei, pe live, 27 septembrie). Hotaraste aplicatia: numai
             # evaluatorul. La un singur apel ramane ca pana acum — regula e in promptul combinat.
             doar_evaluatorul = doua_apeluri and este_feedback(text)
+            # Plicul 244: pe obiectiv, cele trei chemări primesc obiectivul sesiunii.
+            pe_obiectiv: dict[str, Any] = {}
+            if session_obj.objective_id is not None:
+                pe_obiectiv = {"obiectiv": await self._obiectivul_sesiunii(session_obj)}
             system_instruction = get_system_prompt_for_kind(
                 kind=session_obj.kind,
                 name=cod,
@@ -1147,6 +1231,7 @@ class PracticeSessionService:
                 memories=memorii,
                 biblioteca_path=self.settings.biblioteca_path,
                 profil_rol=await self._profilul_de_rol(profile, session_obj.id),
+                **pe_obiectiv,
             )
 
             request = GenerationRequest(
@@ -1167,15 +1252,19 @@ class PracticeSessionService:
             if pornire_doar_actor:
                 # Pasul de pornire, cu doua apeluri pornite — plicul 152: numai actorul, cu
                 # promptul si istoricul LUI. Fara regulile de evaluare, n-are de unde scrie nota.
+                # Plicul 244: pe obiectiv, obiectivul ține locul competenței țintă.
                 prompt_actor, _ = get_prompts_pe_meserii(
                     name=cod,
                     history_length=history_length,
                     memories=memorii,
                     biblioteca_path=self.settings.biblioteca_path,
                     profil_rol=await self._profilul_de_rol(profile, session_obj.id),
-                    competenta_tinta=await self._competenta_tinta(
-                        profile, principal, program_settings.project_id, competente
+                    competenta_tinta=(
+                        None if pe_obiectiv else await self._competenta_tinta(
+                            profile, principal, program_settings.project_id, competente
+                        )
                     ),
+                    **pe_obiectiv,
                 )
                 request = GenerationRequest(
                     messages=tuple(self._istoricul_unei_meserii(existing_turns, text, "actor")),
@@ -1204,6 +1293,7 @@ class PracticeSessionService:
                     memories=memorii,
                     biblioteca_path=self.settings.biblioteca_path,
                     profil_rol=await self._profilul_de_rol(profile, session_obj.id),
+                    **pe_obiectiv,
                 )
                 request = GenerationRequest(
                     messages=tuple(mesaje_actor),
@@ -1223,6 +1313,13 @@ class PracticeSessionService:
                 )
                 if doar_evaluatorul:
                     request, cerere_evaluator = cerere_evaluator, None
+
+            # Plicul 247: nota în fundal numai la jocul cu două apeluri (nu /feedback, nu pornire).
+            in_fundal = cerere_evaluator is not None and self.settings.practice_nota_in_fundal
+            if cerere_evaluator is not None and any(
+                getattr(t, "evaluare_stare", None) == "vine" for t in existing_turns
+            ):
+                logger.info("practice_nota_fara_cea_de_dinainte sesiune=%s", session_id)
 
             # 7. Estimate pessimistic cost and reserve budget
             prompt_words = sum(len(m.text.split()) for m in request.messages)
@@ -1272,9 +1369,23 @@ class PracticeSessionService:
                 len(messages),
                 len(messages[-1].text) if messages else 0,
             )
+            t0 = time.monotonic()
+            sarcina_notei: asyncio.Task | None = None
             try:
                 if cerere_evaluator is None:
                     result = await self.generation_provider.generate(request)
+                    rezultat_evaluator = None
+                elif in_fundal:
+                    # Plicul 247: profesorul pornește întâi (paralel, ca azi), dar omul nu-l
+                    # mai așteaptă — replica pleacă imediat ce e gata actorul.
+                    sarcina_notei = asyncio.create_task(
+                        self._evaluatorul(cerere_evaluator, session_id)
+                    )
+                    try:
+                        result = await self.generation_provider.generate(request)
+                    except BaseException:
+                        sarcina_notei.cancel()
+                        raise
                     rezultat_evaluator = None
                 else:
                     # In paralel, nu pe rand: altfel despartirea ar dubla asteptarea omului
@@ -1300,12 +1411,30 @@ class PracticeSessionService:
 
             # Ordinea o pune aplicatia acum, nu modelul: personajul intai, evaluarea dupa.
             # `***` e acelasi despartitor pe care il scrie azi un singur apel.
-            text_final = result.text.strip() if doar_evaluatorul else result.text
+            # Plicul 249 (a): indicațiile de regie („*Revine în rol:*”) nu ajung la om.
+            text_final = result.text.strip() if doar_evaluatorul else fara_regie(result.text)
             doar_personajul = cerere_evaluator is not None or pornire_doar_actor
-            text_personaj = _fara_despartitor(result.text) if doar_personajul else None
-            if pornire_doar_actor:
+            text_personaj = (
+                _fara_despartitor(fara_regie(result.text)) if doar_personajul else None
+            )
+            # Plicul 249 (b): la „ești AI?” actorul a spus fraza aprobată — nota nu se arată,
+            # deci recunoașterea apare o singură dată. Profesorul a pornit deodată cu actorul
+            # (nu se putea ști înainte) și s-a plătit; nota lui nu se arată, nu se salvează.
+            recunoaste = cerere_evaluator is not None and sare_nota(text_personaj, text)
+            if recunoaste:
+                logger.info("practice_fara_nota_recunoastere sesiune=%s", session_id)
+                if sarcina_notei is not None:
+                    sarcina_notei.cancel()
+                    _NOTE_IN_LUCRU.add(sarcina_notei)
+                    sarcina_notei.add_done_callback(_NOTE_IN_LUCRU.discard)
+                    sarcina_notei = None
+                in_fundal = False
+            if pornire_doar_actor or recunoaste:
                 text_final = text_personaj
-            if cerere_evaluator is not None:
+            if in_fundal:
+                # Plicul 247: numai personajul; nota se adaugă după, pe același rând.
+                text_final = text_personaj
+            elif cerere_evaluator is not None and not recunoaste:
                 evaluarea = (
                     (rezultat_evaluator.text or "").strip()
                     if rezultat_evaluator is not None else ""
@@ -1313,9 +1442,7 @@ class PracticeSessionService:
                 if not evaluarea:
                     # Punctul 2e: replica personajului SE AFISEAZA oricum, iar lipsa evaluarii
                     # se spune pe fata, fara nota inventata.
-                    evaluarea = (
-                        "_Evaluare nelivrată. Replica ta e salvată; nota vine data viitoare._"
-                    )
+                    evaluarea = EVALUARE_NELIVRATA
                 text_final = f"{text_personaj}\n\n***\n\n{evaluarea}"
 
             actor_turn = PracticeTurn(
@@ -1331,6 +1458,7 @@ class PracticeSessionService:
                 text_evaluator=(
                     (rezultat_evaluator.text or "").strip()
                     if cerere_evaluator is not None and rezultat_evaluator is not None
+                    and not recunoaste
                     # la /feedback raspunsul E evaluarea, iar bucata actorului ramane goala
                     else (result.text or "").strip() if doar_evaluatorul
                     else None
@@ -1343,6 +1471,7 @@ class PracticeSessionService:
                 # plicul 120. Coloanele de unitati de mai sus tin numai apelul actorului.
                 cost_usd=cost_real,
                 expires_at=expires_at,
+                evaluare_stare="vine" if in_fundal else None,
             )
             self.session.add(actor_turn)
 
@@ -1351,8 +1480,120 @@ class PracticeSessionService:
             current_session.turn_count += 1
 
             await self.session.commit()
+            # Plicul 247: cât a așteptat omul replica (fără textul lui — plicul 217).
+            logger.info(
+                "practice_replica_trimisa sesiune=%s ms=%d",
+                session_id, int((time.monotonic() - t0) * 1000),
+            )
+
+            if in_fundal and sarcina_notei is not None:
+                nota = asyncio.create_task(self._scrie_nota(
+                    actor_turn.id, reservation_id, sarcina_notei, text_personaj,
+                    result.estimated_usd, session_id, t0,
+                ))
+                _NOTE_IN_LUCRU.add(nota)
+                nota.add_done_callback(_NOTE_IN_LUCRU.discard)
 
             return actor_turn
+
+    async def _scrie_nota(
+        self,
+        actor_turn_id: uuid.UUID,
+        reservation_id: uuid.UUID,
+        sarcina: asyncio.Task,
+        text_personaj: str | None,
+        cost_actor: Decimal,
+        session_id: uuid.UUID,
+        t0: float,
+    ) -> None:
+        """Nota venită în fundal, scrisă O SINGURĂ DATĂ pe replică — plicul 247.
+
+        Condiția `evaluare_stare = 'vine'` e garanția: a doua scriere, de oriunde, nu mai
+        schimbă nimic. Nicio conexiune la bază nu e ținută cât se așteaptă profesorul.
+        """
+        from codrut.modules.practice.models import (
+            BudgetReservationState,
+            PracticeBudgetReservation,
+        )
+
+        def lipsa():
+            return (
+                update(PracticeTurn)
+                .where(PracticeTurn.id == actor_turn_id, PracticeTurn.evaluare_stare == "vine")
+                .values(
+                    text=f"{text_personaj}\n\n***\n\n{EVALUARE_NELIVRATA}",
+                    evaluare_stare="lipsa",
+                )
+                .execution_options(synchronize_session=False)
+            )
+
+        try:
+            rez = await sarcina
+            evaluarea = (rez.text or "").strip() if rez is not None else ""
+            async with self._session_factory() as s:
+                if evaluarea:
+                    cost = cost_actor + rez.estimated_usd
+                    schimbat = await s.execute(
+                        update(PracticeTurn)
+                        .where(
+                            PracticeTurn.id == actor_turn_id,
+                            PracticeTurn.evaluare_stare == "vine",
+                        )
+                        .values(
+                            text=f"{text_personaj}\n\n***\n\n{evaluarea}",
+                            text_evaluator=evaluarea,
+                            evaluare_stare="gata",
+                            cost_usd=cost,
+                        )
+                        .execution_options(synchronize_session=False)
+                    )
+                    stare = "gata" if schimbat.rowcount == 1 else "deja"
+                    if schimbat.rowcount == 1:
+                        await s.execute(
+                            update(PracticeBudgetReservation)
+                            .where(
+                                PracticeBudgetReservation.id == reservation_id,
+                                PracticeBudgetReservation.state
+                                == BudgetReservationState.settled,
+                            )
+                            .values(actual_usd=cost)
+                            .execution_options(synchronize_session=False)
+                        )
+                else:
+                    schimbat = await s.execute(lipsa())
+                    stare = "lipsa" if schimbat.rowcount == 1 else "deja"
+                await s.commit()
+            logger.info(
+                "practice_nota sesiune=%s stare=%s ms=%d",
+                session_id, stare, int((time.monotonic() - t0) * 1000),
+            )
+        except Exception:
+            logger.warning("practice_nota_esuata sesiune=%s", session_id, exc_info=True)
+            try:
+                async with self._session_factory() as s:
+                    await s.execute(lipsa())
+                    await s.commit()
+            except Exception:
+                logger.warning("practice_nota_esuata sesiune=%s", session_id, exc_info=True)
+
+    async def _inchide_notele_ramase(self, session_id: uuid.UUID, numai_expirate: bool) -> None:
+        """Rândurile rămase „vine” devin „lipsa”, cu textul de azi — plicul 247."""
+        conditii = [PracticeTurn.session_id == session_id, PracticeTurn.evaluare_stare == "vine"]
+        if numai_expirate:
+            cat = self.settings.vertex_timeout_evaluator_replica_seconds + 30
+            # Același ceas ca `created_at` (scris de aplicație, `utcnow`) și ca `evaluare_vine`:
+            # ceasul bazei poate fi altul decât al procesului (pe iMac, 37 s, 22 nov).
+            prag = datetime.now(UTC) - timedelta(seconds=cat)
+            conditii.append(PracticeTurn.created_at < prag)
+        await self.session.execute(
+            update(PracticeTurn)
+            .where(*conditii)
+            .values(
+                text=PracticeTurn.text + f"\n\n***\n\n{EVALUARE_NELIVRATA}",
+                evaluare_stare="lipsa",
+            )
+            .execution_options(synchronize_session="fetch")
+        )
 
     async def submit_turn(
         self,
@@ -1416,11 +1657,28 @@ class PracticeSessionService:
         )).scalar_one_or_none()
         proiect_id = _setari.project_id if _setari else None
 
+        # Plicul 247: sinteza și punctajul așteaptă nota venită în fundal (cel mult limita
+        # profesorului + 5 s). Între citiri legătura se întoarce în bazin (`commit`).
+        termen = time.monotonic() + self.settings.vertex_timeout_evaluator_replica_seconds + 5
+        while True:
+            in_lucru = (await self.session.execute(
+                select(func.count(PracticeTurn.id)).where(
+                    PracticeTurn.session_id == session_id,
+                    PracticeTurn.evaluare_stare == "vine",
+                )
+            )).scalar_one()
+            if not in_lucru or time.monotonic() >= termen:
+                break
+            await self.session.commit()
+            await asyncio.sleep(0.5)
+        await self._inchide_notele_ramase(session_id, numai_expirate=False)
+
         # Fetch turns for summary generation
         stmt_turns = (
             select(PracticeTurn)
             .where(PracticeTurn.session_id == session_id)
             .order_by(PracticeTurn.ordinal.asc())
+            .execution_options(populate_existing=True)
         )
         turns = list((await self.session.execute(stmt_turns)).scalars().all())
 
