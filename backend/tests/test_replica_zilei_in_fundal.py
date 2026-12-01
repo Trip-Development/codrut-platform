@@ -277,9 +277,10 @@ async def test_cererea_e_aceeasi_pe_ambele_cai() -> None:
             messages=tuple(dataclasses.replace(m, text=fara_cod(m.text)) for m in c.messages),
         ))
     a, b = cereri
-    from codrut.modules.practice.prompts import INCHEIERE_REPLICA_ZILEI
+    from codrut.modules.practice.prompts import ESTI_AI_REPLICA_ZILEI, INCHEIERE_REPLICA_ZILEI
 
-    assert a.system_instruction.endswith(INCHEIERE_REPLICA_ZILEI)  # încheierea lui 260
+    assert a.system_instruction.endswith(  # 260 + 270
+        INCHEIERE_REPLICA_ZILEI + "\n\n---\n" + ESTI_AI_REPLICA_ZILEI)
     for camp in ("system_instruction", "messages", "purpose", "temperature",
                  "max_output_tokens", "thinking_budget"):
         assert getattr(a, camp) == getattr(b, camp), camp

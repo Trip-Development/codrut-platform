@@ -22,7 +22,9 @@ logger = logging.getLogger(__name__)
 # Andrei [esti-ai-fara-glume], 21 nov).
 # v3.15 — plicul 260: la «o replică pe zi» profesorul încheie fără întrebare
 # (hotărârea lui Andrei [replica-zilei-instructiune], 22 nov); exersarea neschimbată.
-CODY_PROMPT_VERSION = "v3.15"
+# v3.16 — plicul 270: la «o replică pe zi», «ești AI?» (hotărârea lui Andrei
+# [replica-zilei-esti-ai], 25 nov); exersarea neschimbată.
+CODY_PROMPT_VERSION = "v3.16"
 
 # Comanda care declanseaza pornirea, pusa ULTIMA in prompt — plicul 45.
 #
@@ -238,6 +240,11 @@ OBIECTIV_PROFESOR = (_PROMPTS_DIR / "obiectiv-profesor.md").read_text(encoding="
 # NUMAI la «o replică pe zi».
 INCHEIERE_REPLICA_ZILEI = (
     (_PROMPTS_DIR / "incheiere-replica-zilei.md").read_text(encoding="utf-8").strip()
+)
+# Plicul 270 — hotărârea lui Andrei [replica-zilei-esti-ai], 25 nov:
+# NUMAI la «o replică pe zi», după încheierea lui 260.
+ESTI_AI_REPLICA_ZILEI = (
+    (_PROMPTS_DIR / "esti-ai-replica-zilei.md").read_text(encoding="utf-8").strip()
 )
 _LOCURILE_OBIECTIVULUI = (
     ("{titlu}", "titlu"),
@@ -900,6 +907,16 @@ def cu_incheierea_replicii_zilei(instructiunea_profesorului: str) -> str:
     `FARA_SCENA`.
     """
     return f"{instructiunea_profesorului}\n\n---\n{INCHEIERE_REPLICA_ZILEI}"
+
+
+def cu_esti_ai_la_replica_zilei(instructiunea_profesorului: str) -> str:
+    """Instrucțiunea replicii zilei + «ești AI?», ultima bucată (plicul 270).
+
+    Se cheamă NUMAI din `replica_zilei.trimite_replica`, după `cu_incheierea_replicii_zilei`,
+    și din banca replicii zilei. La exersare nu ajunge nicăieri. Stă ultima ca să bată
+    nota din `evaluare.md` și încheierea lui 260 când întrebarea e despre Cody.
+    """
+    return f"{instructiunea_profesorului}\n\n---\n{ESTI_AI_REPLICA_ZILEI}"
 
 
 # Plicul 199 — Andrei, 27 sept: „punctele le calculează codul, niciun AI care calculează”.

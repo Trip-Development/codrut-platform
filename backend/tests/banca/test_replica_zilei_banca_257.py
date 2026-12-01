@@ -164,6 +164,7 @@ def test_cererea_e_a_aplicatiei() -> None:
     from codrut.contracts.generation import GenerationPurpose
     from codrut.modules.practice import replica_zilei
     from codrut.modules.practice.prompts import (
+        cu_esti_ai_la_replica_zilei,
         cu_incheierea_replicii_zilei,
         get_prompts_pe_meserii,
     )
@@ -175,7 +176,8 @@ def test_cererea_e_a_aplicatiei() -> None:
     _, instructiunea = get_prompts_pe_meserii(
         name=COD_PARTICIPANT, history_length=replica_zilei.PAS_DE_JOC, memories=None,
         biblioteca_path=setari.biblioteca_path, profil_rol=None)
-    assert cerere.system_instruction == cu_incheierea_replicii_zilei(instructiunea)  # plicul 260
+    assert cerere.system_instruction == cu_esti_ai_la_replica_zilei(  # plicul 270
+        cu_incheierea_replicii_zilei(instructiunea))  # plicul 260
     assert len(cerere.messages) == 1 and cerere.messages[0].role == "user"
     assert cerere.messages[0].text == f"{SCENA_CELUILALT}\nsituația\n\nreplica mea"
     assert cerere.purpose == GenerationPurpose.evaluator
@@ -191,7 +193,8 @@ def test_cererea_e_a_aplicatiei() -> None:
                    "purpose=GenerationPurpose.evaluator",
                    "timeout=settings.vertex_timeout_evaluator_replica_seconds",
                    "get_prompts_pe_meserii(",
-                   "instructiunea = cu_incheierea_replicii_zilei(instructiunea)"):
+                   "instructiunea = cu_incheierea_replicii_zilei(instructiunea)",
+                   "instructiunea = cu_esti_ai_la_replica_zilei(instructiunea)"):
         assert sursa.count(bucata) == 1, bucata
     # corecția 2: plafonul și gândirea apar și în `estimate_pessimistic_cost`; în cerere, o dată
     i = sursa.index("GenerationRequest(")

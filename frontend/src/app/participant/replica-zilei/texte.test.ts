@@ -2,18 +2,19 @@ import { describe, expect, it } from "vitest";
 import { TEXTE, formateazaNota, textulSituatiei } from "./texte";
 
 // Plicul 251, §6.1. Blocul de mai jos e scris de .audit/cody-plic251/unelte/genereaza_texte_test.py
-// din J0 (textele plicului, copiate de script, cu T12 = „Ce-i spui?” — corecția 5). Nu se tastează.
+// din J0 (textele plicului, copiate de script). Plicul 270: T3, T10, T11, T12 regenerate de
+// .audit/cody-plic270/regenereaza_j0.py din J0-ul lui 270. Nu se tastează.
 const J0_SIMPLE = {
   T1: "Antrenament cu Cody",
   T2: "O replică pe zi",
-  T3: "O situație scurtă, o singură replică și răspunsul lui Cody. Durează un minut.",
+  T3: "O situație de la birou, o singură replică. Scrii exact ce i-ai spune omului din situație, iar Cody îți arată cum o poți spune mai bine.",
   T4: "O replică pe zi",
   T5: "Situația de azi te așteaptă. Durează un minut.",
   T6: "Răspunde la situația de azi",
   T7: "Ai trimis replica de azi. Revino mâine.",
   T8: "Vezi răspunsul lui Cody",
   T9: "Situația de azi",
-  T12: "Ce-i spui?",
+  T12: "Ce îi spui? Scrie replica ta, cu cuvintele pe care le-ai folosi.",
   T13: "Scrie replica ta aici, așa cum ai spune-o cu voce tare.",
   T14: "Ascult... vorbește liber...",
   T15: "Se transcrie mesajul audio...",
@@ -36,8 +37,8 @@ const J0_SIMPLE = {
   T34: "Cody e în pauză. Revine în curând.",
   T35: "Nu am putut trimite replica. Încearcă din nou.",
 } as const;
-const J0_T10 = "Din obiectivul tău: {titlul obiectivului}";
-const J0_T11 = "Din trainingul tău: {titlul obiectivului}";
+const J0_T10 = "Exersezi ce ți-ai ales la training: {titlul obiectivului}.";
+const J0_T11 = "Exersezi o temă din training: {titlul obiectivului}.";
 const J0_T21 = "Nota ta: {nota}/10";
 const J0_T24 = ["Seria ta: 1 zi", "Seria ta: {n} zile", "Seria ta: {n} de zile"] as const;
 // sfârșitul blocului generat
@@ -66,8 +67,8 @@ describe("textele „O replică pe zi” — plicul 251", () => {
   });
 
   it("T10, T11, T21 cu un exemplu", () => {
-    expect(TEXTE.T10("Spune nu fără vină")).toBe(J0_T10.replace("{titlul obiectivului}", "Spune nu fără vină"));
-    expect(TEXTE.T11("Spune nu fără vină")).toBe(J0_T11.replace("{titlul obiectivului}", "Spune nu fără vină"));
+    expect(TEXTE.T10("Spune nu fără vină")).toBe(J0_T10.replace("{titlul obiectivului}", "spune nu fără vină"));
+    expect(TEXTE.T11("Spune nu fără vină")).toBe(J0_T11.replace("{titlul obiectivului}", "spune nu fără vină"));
     expect(TEXTE.T21("7,5")).toBe(J0_T21.replace("{nota}", "7,5"));
   });
 
