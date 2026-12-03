@@ -61,6 +61,6 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "",
 }));
 
-vi.mock("next/font/google", () => ({
-  Geist: () => ({ className: "__geist", variable: "__geist-variable" }),
+vi.mock("next/font/local", () => ({
+  default: () => ({ className: "__geist", variable: "__geist-variable" }),
 }));

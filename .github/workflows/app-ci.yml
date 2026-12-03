@@ -56,6 +56,47 @@ jobs:
     if: needs.changes.outputs.frontend == 'true'
     uses: ./.github/workflows/_frontend-checks.yml
 
+  frontend-build:
+    name: frontend / build
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6
+        with:
+          version: 10.11.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: No Google Fonts in frontend sources
+        run: |
+          if git grep -n -E 'next/font/google|fonts\.googleapis\.com|fonts\.gstatic\.com' -- . ':(exclude)*.test.ts' ':(exclude)*.test.tsx'; then
+            echo "Frontend sources reference Google Fonts; fonts must be hosted in the repository (next/font/local)."
+            exit 1
+          fi
+      - name: Production build with font downloads blocked
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          HTTP_PROXY: http://127.0.0.1:9
+          HTTPS_PROXY: http://127.0.0.1:9
+          http_proxy: http://127.0.0.1:9
+          https_proxy: http://127.0.0.1:9
+        run: pnpm build
+      - name: Build output has no Google Fonts URLs
+        run: |
+          if grep -rIl -E 'fonts\.googleapis\.com|fonts\.gstatic\.com' .next/static .next/server; then
+            echo "Build output references Google Fonts."
+            exit 1
+          fi
+
   infra:
     name: infra / compose-config
     needs: changes
