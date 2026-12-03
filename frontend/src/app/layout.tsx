@@ -1,15 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { THEME_PREPAINT_SCRIPT } from "@/lib/theme-prepaint";
 import "./globals.css";
 
 export const dynamic = "force-dynamic";
 
-const geist = Geist({
-  subsets: ["latin"],
+// Geist 1.9.2 (Vercel), licența SIL OFL 1.1 în ./fonts/LICENSE-Geist.txt. Fișierul e în depozit:
+// construirea nu mai descarcă nimic. Aceleași patru greutăți ca înainte, câte o față pe greutate.
+const geist = localFont({
+  src: [
+    { path: "./fonts/Geist-Variable.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/Geist-Variable.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/Geist-Variable.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/Geist-Variable.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-geist",
-  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
