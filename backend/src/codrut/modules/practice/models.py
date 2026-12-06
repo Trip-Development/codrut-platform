@@ -192,6 +192,7 @@ class PracticeProgramSettings(TimestampMixin, Base):
     __tablename__ = "practice_program_settings"
     __table_args__ = (
         UniqueConstraint("project_id", name="uq_practice_program_settings_project_id"),
+        CheckConstraint("training_days BETWEEN 1 AND 5", name="training_days"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -239,6 +240,26 @@ class PracticeProgramSettings(TimestampMixin, Base):
     # Lista de obiective de aplicare a proiectului (plicul 230): cheia unui catalog din
     # `practice_objectives`. Gol = proiectul nu are obiective (toate proiectele de dinainte).
     objective_catalog: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # Plicul 279 (C2-P1): testul de cunoștințe înainte/după. Hotărârile lui Andrei din 6 dec
+    # ([chestionar-cand] 11:06, [chestionar-intrebari-asertiv] 11:08). Nimic din acestea nu
+    # ajunge la model.
+    training_starts_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    training_days: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, default=1, server_default=text("1")
+    )
+    knowledge_test_six_weeks: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    knowledge_test_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "practice_knowledge_tests.id", ondelete="RESTRICT",
+            name="fk_practice_program_settings_knowledge_test",
+        ),
+        nullable=True,
+        index=True,
+    )
 
 
 class PracticeSession(TimestampMixin, Base):
@@ -865,3 +886,86 @@ class PracticeDailyReminder(TimestampMixin, Base):
     endpoint: Mapped[str] = mapped_column(String(2048), nullable=False)
     ora: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     ultima_zi_trimisa: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
+class PracticeKnowledgeTest(TimestampMixin, Base):
+    """Un test de cunoștințe al unui curs, o versiune — plicul 279 (C2-P1).
+
+    Încărcat octet cu octet din fișierul aprobat de Andrei (`source_sha256` = amprenta lui); o
+    singură versiune activă pe curs. Fără nume de om.
+    """
+
+    __tablename__ = "practice_knowledge_tests"
+    __table_args__ = (
+        UniqueConstraint(
+            "course_key", "version", name="uq_practice_knowledge_tests_course_version"
+        ),
+        UniqueConstraint("source_sha256", name="uq_practice_knowledge_tests_source_sha256"),
+        CheckConstraint("version >= 1", name="version"),
+        CheckConstraint("question_count BETWEEN 10 AND 20", name="question_count"),
+        Index(
+            "ux_practice_knowledge_tests_one_active", "course_key", unique=True,
+            postgresql_where=text("is_active"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    course_key: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    approval_note: Mapped[str] = mapped_column(Text, nullable=False)
+    source_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    question_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+
+
+class PracticeKnowledgeQuestion(TimestampMixin, Base):
+    """O întrebare a unui test de cunoștințe — plicul 279."""
+
+    __tablename__ = "practice_knowledge_questions"
+    __table_args__ = (
+        UniqueConstraint(
+            "test_id", "order_index", name="uq_practice_knowledge_questions_test_order"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    test_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "practice_knowledge_tests.id", ondelete="CASCADE",
+            name="fk_practice_knowledge_questions_test",
+        ),
+        index=True,
+        nullable=False,
+    )
+    order_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class PracticeKnowledgeOption(TimestampMixin, Base):
+    """O variantă de răspuns (a–d) a unei întrebări — plicul 279. 1 sau 2 corecte: le păzește
+    încărcarea, nu baza."""
+
+    __tablename__ = "practice_knowledge_options"
+    __table_args__ = (
+        UniqueConstraint(
+            "question_id", "letter", name="uq_practice_knowledge_options_question_letter"
+        ),
+        CheckConstraint("letter IN ('a', 'b', 'c', 'd')", name="letter"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "practice_knowledge_questions.id", ondelete="CASCADE",
+            name="fk_practice_knowledge_options_question",
+        ),
+        index=True,
+        nullable=False,
+    )
+    letter: Mapped[str] = mapped_column(String(1), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False)

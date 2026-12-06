@@ -26,7 +26,7 @@ def test_un_singur_cap_0078_peste_0077() -> None:
     assert 'down_revision = "0077_reservation_profile"' in sursa
     urmasi = [p.name for p in VERSIUNI.glob("*.py")
               if 'down_revision = "0078_daily_reminders"' in p.read_text(encoding="utf-8")]
-    assert urmasi == []
+    assert urmasi == ["0079_practice_knowledge_tests.py"]
 
 
 def test_fara_import_din_codrut_si_fara_date_mutate() -> None:
