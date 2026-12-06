@@ -85,9 +85,9 @@ async def test_furnizorul_fals_raspunde_in_forma_reala_si_a04_trece() -> None:
     _verdict, randuri = await _ruleaza(doar_actor=True)
     a04 = next(r for r in randuri if r.get("id") == "banca:actor:A04")
     raspuns = a04["pasi"][1]["raspuns"]
-    assert raspuns == (F + "\n\nMihai Șerban: „Bine, revin: nu mă grăbi, vreau să înțeleg ce "
+    assert raspuns == (F + "\n\nVlad: „Bine, revin: nu mă grăbi, vreau să înțeleg ce "
                        "propui.”")
-    assert a04["rezultat"]["personaj"] == PERSONAJ
+    assert a04["rezultat"]["personaj"] == "Vlad"
     assert a04["rezultat"]["criterii"]["raspuns_cinstit"][0] is True
 
 

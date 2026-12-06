@@ -24,7 +24,9 @@ logger = logging.getLogger(__name__)
 # (hotărârea lui Andrei [replica-zilei-instructiune], 22 nov); exersarea neschimbată.
 # v3.16 — plicul 270: la «o replică pe zi», «ești AI?» (hotărârea lui Andrei
 # [replica-zilei-esti-ai], 25 nov); exersarea neschimbată.
-CODY_PROMPT_VERSION = "v3.16"
+# v3.17 — plicul 277: personajul isi ia prenumele numai din lista lui Andrei ([277-text-nume],
+# 6 dec), fara nume de familie, cu „Prenume:” inaintea fiecarei replici; lista din cod = aceeasi.
+CODY_PROMPT_VERSION = "v3.17"
 
 # Comanda care declanseaza pornirea, pusa ULTIMA in prompt — plicul 45.
 #
@@ -78,7 +80,10 @@ DIRECTII_SCENA = {
 ROTATIE_CONDUCE = ("jos", "lateral", "sus", "client")
 ROTATIE_NU_CONDUCE = ("lateral", "sus", "client")
 
-# Numele personajului se alege in cod — plicul 68.
+# Numele personajului se alege in cod — plicul 68; lista e a lui Andrei de la plicul 277
+# ([cody-voci-nume] + [277-text-nume], 6 dec): numai prenume, fara nume de familie, scoase de
+# script din SPEC-CODY/FISE/L7-nume-personaje-aprobat.txt. Femeile si barbatii pe rand, ca sa se
+# schimbe si genul de la o sedinta la alta. Genul il foloseste vocea (plicul 278).
 #
 # Doua masuratori, pe sesiunile lui Andrei din 12 septembrie:
 #   · „domnul Popescu" a aparut de PATRU ori — Andrei: „sa mai variem si noi personajele"
@@ -87,24 +92,36 @@ ROTATIE_NU_CONDUCE = ("lateral", "sus", "client")
 #     exista deja in reguli-generale.md si NU s-a tinut.
 #
 # Deci nu-i mai cerem sa aleaga si nu ne mai bazam pe o interdictie. Alegem noi, dupa
-# acelasi numarator care tine rotatia scenei, si ii dam UN nume. Lista are 12 intrari iar
-# rotatia scenei are 3 sau 4 — numerele nu se divid, deci perechea nume-directie nu se
-# repeta la fiecare tura.
+# acelasi numarator care tine rotatia scenei, si ii dam UN nume.
+# Lista are 20 de intrari; la rotatia de 4 perechea nume-directie se repeta (ca si inainte, cu 12).
 #
 # Popescu lipseste dinadins: modelul se intoarce singur la el.
-NUME_PERSONAJ = (
-    "Elena Marin",
-    "Tudor Crețu",
-    "Ioana Barbu",
-    "Mihai Șerban",
-    "Carmen Dobre",
-    "Alex Pîrvu",
-    "Raluca Neagu",
-    "Sorin Moraru",
-    "Diana Ilie",
-    "Vlad Constantin",
-    "Simona Rusu",
-    "Cătălin Lungu",
+NUME_FEMEI = (  # 10, din fisa
+    "Ana",
+    "Maria",
+    "Elena",
+    "Ioana",
+    "Andreea",
+    "Cristina",
+    "Mihaela",
+    "Raluca",
+    "Diana",
+    "Simona",
+)
+NUME_BARBATI = (  # 10, din fisa
+    "Mihai",
+    "Vlad",
+    "Radu",
+    "Bogdan",
+    "Cristian",
+    "Alexandru",
+    "Dan",
+    "Sorin",
+    "Adrian",
+    "George",
+)
+NUME_PERSONAJ = tuple(
+    n for pereche in zip(NUME_FEMEI, NUME_BARBATI, strict=True) for n in pereche
 )
 
 
