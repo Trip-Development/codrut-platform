@@ -12,6 +12,7 @@ class GenerationProviderKey(StrEnum):
     local = "local"
     vertex = "vertex"
     claude_vertex = "claude_vertex"
+    anthropic = "anthropic"
 
 
 class GenerationPurpose(StrEnum):

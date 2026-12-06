@@ -188,6 +188,22 @@ class Settings(BaseSettings):
     # se dă tot prin `prices_by_model` (mai sus); fără preț, motorul nu pornește.
     claude_vertex_model: str = ""
     claude_vertex_region: str = ""
+    # Rezerva Claude direct de la Anthropic și cursa — plicul 276 ([modele-strategie], Andrei,
+    # 6 dec). Cursa e OPRITĂ implicit; pe live nu se poate aprinde (compose.prod.yaml nu are
+    # rândurile). Modelul fără valoare implicită, dinadins (ca la 234).
+    motor2_cursa_enabled: bool = False
+    motor2_cursa_prag_actor_s: float = Field(default=5.0, ge=1.0, le=60.0)
+    motor2_cursa_prag_profesor_s: float = Field(default=8.0, ge=1.0, le=60.0)
+    motor2_cursa_si_json: bool = True
+    # Scopurile la care pornește rezerva (276-C poate scoate unul fără cod nou).
+    motor2_cursa_scopuri: str = "actor,evaluator,summary,coach"
+    anthropic_model: str = ""
+    anthropic_api_key_path: str = "/run/codrut-anthropic/cheie"
+    anthropic_inference_geo: str = "global"
+    anthropic_effort_actor: str = "low"
+    anthropic_effort_evaluator: str = "medium"
+    anthropic_timeout_seconds: int = Field(default=30, ge=5, le=120)
+    anthropic_prices: str = ""
     biblioteca_path: str = Field(
         default="/opt/codrut-platform/BIBLIOTECA",
         validation_alias=AliasChoices("BIBLIOTECA_PATH", "biblioteca_path"),
