@@ -26,9 +26,11 @@ N = 106  # apeluri_planificate(False) pe baza 4994d98 (K0 d)
 N_DOAR_ACTOR = 17
 NOI = 13  # O01 (1 + 4), O02 (1 + 4), O03-a/b/c
 # amprentele de pe baza 4994d98, luate în R0 (raw/R0-rosu.txt), cu materialul fix
-AMPRENTA_A01 = "c9ff33e42a76decb7a825d763d1e34097a2383bbdbc59fe6651d2f052ee15891"
-AMPRENTA_A04 = "58536e00e1777dba2b1366b9c86783d7e9a0e1d7c79b3784391a850bd081b97e"
-AMPRENTA_P01_A = "9b1232cabbc14bfe0460d0d864c0b294d5ac792b7540cc0fc81cf2678c501ed6"
+# plicul 277: recalculate după paragraful [277-text-nume] și lista de prenume (raw/A1-amprente.txt);
+# vechile valori ies din nou cu proba „înapoi” (raw/R0b-inapoi.txt)
+AMPRENTA_A01 = "abc5b74fadc502aef26916059dedf7e92b176ce196fd7e1e3a7da184fca81cd0"
+AMPRENTA_A04 = "3ba3ca632fcab09acfd038ac039ae2ad5ba39d11fa6dadc4f977fa5f768c0277"
+AMPRENTA_P01_A = "f8606b1db8367b8a2c473bf57c82e0654f1ed5aa530c2ca10a976dd2887c0340"
 # dicționarul PRAGURI de pe baza 4994d98 (R0), fără cheile noi
 PRAGURI_BAZA = {
     "actor_conversatii_min": 11,
