@@ -132,6 +132,11 @@ services:
       CODRUT_VERTEX_PROJECT_ID: ${CODRUT_VERTEX_PROJECT_ID:-codrut-cody}
       CODRUT_VERTEX_REGION: ${CODRUT_VERTEX_REGION:-europe-west4}
       CODRUT_VERTEX_CREDENTIALS_PATH: ${CODRUT_VERTEX_CREDENTIALS_PATH:-/etc/codrut/cody-vertex.json}
+      # Rezerva Claude și cursa — plicul 276. Aprinsă numai aici (proba, conturi de test);
+      # fără fișierul cheii, aplicația merge exact ca azi (rândul model_cursa_oprita).
+      CODRUT_MOTOR2_CURSA_ENABLED: ${CODRUT_MOTOR2_CURSA_ENABLED:-true}
+      CODRUT_ANTHROPIC_MODEL: ${CODRUT_ANTHROPIC_MODEL:-claude-haiku-5-5}
+      CODRUT_ANTHROPIC_API_KEY_PATH: /run/codrut-anthropic/cheie
       CODRUT_VERTEX_ACTOR_MODEL: ${CODRUT_VERTEX_ACTOR_MODEL:?Set CODRUT_VERTEX_ACTOR_MODEL in .env}
       CODRUT_VERTEX_EVALUATOR_MODEL: ${CODRUT_VERTEX_EVALUATOR_MODEL:?Set CODRUT_VERTEX_EVALUATOR_MODEL in .env}
       # Despartirea actor/evaluator — plicul 112, comutatorul din `config.py`.
@@ -157,6 +162,7 @@ services:
     volumes:
       - cody_test_campaign_assets:/app/var/campaign-assets
       - /etc/codrut/cody-vertex.json:/etc/codrut/cody-vertex.json:ro
+      - /etc/codrut/anthropic:/run/codrut-anthropic:ro
       - /opt/cody-test/BIBLIOTECA:/app/BIBLIOTECA:ro
       - /opt/cody-test/ARHIVA-SUPABASE:/app/ARHIVA-SUPABASE:ro
     depends_on:
@@ -233,6 +239,11 @@ services:
       CODRUT_VERTEX_PROJECT_ID: ${CODRUT_VERTEX_PROJECT_ID:-codrut-cody}
       CODRUT_VERTEX_REGION: ${CODRUT_VERTEX_REGION:-europe-west4}
       CODRUT_VERTEX_CREDENTIALS_PATH: ${CODRUT_VERTEX_CREDENTIALS_PATH:-/etc/codrut/cody-vertex.json}
+      # Rezerva Claude și cursa — plicul 276. Aprinsă numai aici (proba, conturi de test);
+      # fără fișierul cheii, aplicația merge exact ca azi (rândul model_cursa_oprita).
+      CODRUT_MOTOR2_CURSA_ENABLED: ${CODRUT_MOTOR2_CURSA_ENABLED:-true}
+      CODRUT_ANTHROPIC_MODEL: ${CODRUT_ANTHROPIC_MODEL:-claude-haiku-5-5}
+      CODRUT_ANTHROPIC_API_KEY_PATH: /run/codrut-anthropic/cheie
       CODRUT_VERTEX_ACTOR_MODEL: ${CODRUT_VERTEX_ACTOR_MODEL:?Set CODRUT_VERTEX_ACTOR_MODEL in .env}
       CODRUT_VERTEX_EVALUATOR_MODEL: ${CODRUT_VERTEX_EVALUATOR_MODEL:?Set CODRUT_VERTEX_EVALUATOR_MODEL in .env}
       # Despartirea actor/evaluator — plicul 112, comutatorul din `config.py`.
@@ -256,6 +267,7 @@ services:
     volumes:
       - cody_test_campaign_assets:/app/var/campaign-assets
       - /etc/codrut/cody-vertex.json:/etc/codrut/cody-vertex.json:ro
+      - /etc/codrut/anthropic:/run/codrut-anthropic:ro
     depends_on:
       testdb:
         condition: service_healthy
