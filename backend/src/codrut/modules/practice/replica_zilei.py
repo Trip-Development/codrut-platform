@@ -242,6 +242,7 @@ def _situatia(s: PracticeDailySituation, o: PracticeObjective) -> dict:
 
 def _azi(r: PracticeDailyReply) -> dict:
     azi = {
+        "id": r.id,
         "situatie_id": r.situation_id,
         "replica": r.reply_text,
         "raspuns": r.teacher_text,
