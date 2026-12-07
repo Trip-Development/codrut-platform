@@ -151,6 +151,9 @@ services:
       # .env il ridica la 120: cea mai lenta replica buna masurata a venit la 80,5 s.
       CODRUT_VERTEX_TIMEOUT_SECONDS: ${CODRUT_VERTEX_TIMEOUT_SECONDS:-60}
       CODRUT_VERTEX_TIMEOUT_EVALUATOR_REPLICA_SECONDS: ${CODRUT_VERTEX_TIMEOUT_EVALUATOR_REPLICA_SECONDS:-15}
+      # Plicul 278: conversația cu voce (vocile Google) — aprins NUMAI pe probă. Pe live
+      # (compose.prod.yaml) nu există rândul, deci rămâne oprit (implicit în config.py).
+      CODRUT_TTS_ENABLED: "true"
       # Preturile modelului, in dolari pe milion de unitati — plicul 101. Implicit ca in cod
       # (gemini-3.8-flash). Se schimba odata cu modelul.
       CODRUT_PRICE_INPUT_PER_MILLION_USD: ${CODRUT_PRICE_INPUT_PER_MILLION_USD:-0.75}

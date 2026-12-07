@@ -42,6 +42,14 @@ class PracticeSessionEndRequest(BaseModel):
     note: str | None = None
 
 
+# Plicul 278-A: conversația cu voce. Ecranul cere bucata `nr`; serverul hotărăște ce se citește.
+RolVoce = Literal["scena", "personaj", "profesor"]
+
+
+class VoceStare(BaseModel):
+    activa: bool
+
+
 class PracticeTurnResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -53,6 +61,8 @@ class PracticeTurnResponse(BaseModel):
     created_at: datetime
     # Plicul 247: nota profesorului e încă în lucru (vine în fundal).
     evaluare_vine: bool = False
+    # Plicul 278-A: rolurile bucăților care se pot asculta, în ordinea `nr` (gol = fără voce).
+    voce: list[RolVoce] = []
 
 
 class PracticeSessionResponse(BaseModel):
@@ -515,12 +525,14 @@ class PracticeDailySituationItem(BaseModel):
 
 
 class PracticeDailyReplyToday(BaseModel):
+    id: UUID | None = None  # plicul 278-A: ruta vocii cere replica după id
     situatie_id: UUID
     replica: str
     raspuns: str
     nota: float | None = None
     trimisa_la: datetime
     in_lucru: bool = False  # plicul 267: răspunsul profesorului vine din fundal
+    voce: list[RolVoce] = []  # plicul 278-A
 
 
 class PracticeDailyReplyResponse(BaseModel):

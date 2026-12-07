@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MicIcon, MicOffIcon, Loader2Icon } from "lucide-react";
 import { getReplicaZilei, trimiteReplicaZilei, type StareaZilei } from "@/api/replicaZilei";
 import { PracticeError } from "@/api/practice";
@@ -9,6 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { TEXTE, formateazaNota, textulSituatiei } from "./texte";
+import { ButonulConversatiei, RandulVocii } from "@/components/voce/ButonulConversatiei";
+import { useConversatiaCuVoce } from "@/components/voce/useConversatiaCuVoce";
+import { useVoceActiva } from "@/components/voce/useVoceActiva";
 
 /**
  * Ecranul replicii zilei — plicul 251 (L2-P2). Telefon întâi: o singură coloană.
@@ -121,6 +124,22 @@ export function ReplicaZilei({ projectId, exerseazaHref }: { projectId: string; 
     onError: (err, pentruOm) => setEroare(pentruOm ? err : `Eroare voce: ${err}`),
   });
 
+  // Plicul 278-A: la replica zilei, 🎧 citește numai răspunsul profesorului (hotărârea 20).
+  const voceActiva = useVoceActiva();
+  const aziVoce = stare?.azi;
+  const replici = useMemo(
+    () =>
+      aziVoce?.id && !aziVoce.inLucru
+        ? [{ id: aziVoce.id, ordinal: 1, role: "actor", voce: aziVoce.voce }]
+        : [],
+    [aziVoce?.id, aziVoce?.inLucru, aziVoce?.voce],
+  );
+  const conversatie = useConversatiaCuVoce({ replici, sursa: "replica-zilei" });
+  const butonulVocii = voceActiva ? (
+    <ButonulConversatiei activ={conversatie.activ} onComuta={conversatie.comuta} className="h-11 w-11" />
+  ) : null;
+  const randulVocii = voceActiva ? <RandulVocii vorbeste={conversatie.vorbeste} eroare={conversatie.eroare} /> : null;
+
   const handleTrimite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!stare?.situatie || !replica.trim() || trimite) return;
@@ -183,6 +202,12 @@ export function ReplicaZilei({ projectId, exerseazaHref }: { projectId: string; 
               <p role="status" className="text-sm text-muted-foreground">
                 {TEXTE.T19}
               </p>
+              {butonulVocii ? (
+                <div className="flex items-center gap-2">
+                  {butonulVocii}
+                  {randulVocii}
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         ) : azi ? (
@@ -195,6 +220,12 @@ export function ReplicaZilei({ projectId, exerseazaHref }: { projectId: string; 
                   {azi.raspuns}
                 </p>
               </div>
+              {butonulVocii ? (
+                <div className="flex items-center gap-2">
+                  {butonulVocii}
+                  {randulVocii}
+                </div>
+              ) : null}
               <div className="flex flex-col gap-1">
                 <h2 className="font-semibold">{TEXTE.T22}</h2>
                 <p className="whitespace-pre-wrap">{azi.replica}</p>
@@ -214,9 +245,10 @@ export function ReplicaZilei({ projectId, exerseazaHref }: { projectId: string; 
                 onChange={(e) => setReplica(e.target.value)}
                 placeholder={isListening ? TEXTE.T14 : isTranscribing ? TEXTE.T15 : TEXTE.T13}
                 rows={4}
-                className="w-full resize-none pr-12 text-base"
+                className={`w-full resize-none ${butonulVocii ? "pr-24" : "pr-12"} text-base`}
                 disabled={blocat}
               />
+              {butonulVocii ? <div className="absolute right-14 bottom-2">{butonulVocii}</div> : null}
               <Button
                 type="button"
                 variant={isListening ? "destructive" : "outline"}
@@ -240,6 +272,7 @@ export function ReplicaZilei({ projectId, exerseazaHref }: { projectId: string; 
               {TEXTE.T18}
             </Button>
             {trimite ? <p className="text-sm text-muted-foreground">{TEXTE.T19}</p> : null}
+            {randulVocii}
           </form>
         )}
 

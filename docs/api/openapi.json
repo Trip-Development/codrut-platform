@@ -8342,6 +8342,18 @@
       },
       "PracticeDailyReplyToday": {
         "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
           "in_lucru": {
             "default": false,
             "title": "In Lucru",
@@ -8375,6 +8387,19 @@
             "format": "date-time",
             "title": "Trimisa La",
             "type": "string"
+          },
+          "voce": {
+            "default": [],
+            "items": {
+              "enum": [
+                "scena",
+                "personaj",
+                "profesor"
+              ],
+              "type": "string"
+            },
+            "title": "Voce",
+            "type": "array"
           }
         },
         "required": [
@@ -9679,6 +9704,19 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "voce": {
+            "default": [],
+            "items": {
+              "enum": [
+                "scena",
+                "personaj",
+                "profesor"
+              ],
+              "type": "string"
+            },
+            "title": "Voce",
+            "type": "array"
           }
         },
         "required": [
@@ -11791,6 +11829,19 @@
         ],
         "title": "UserRole",
         "type": "string"
+      },
+      "VoceStare": {
+        "properties": {
+          "activa": {
+            "title": "Activa",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "activa"
+        ],
+        "title": "VoceStare",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -26697,6 +26748,193 @@
           }
         },
         "summary": "Transcribe Practice Audio",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
+    "/api/practice/voce": {
+      "get": {
+        "description": "Dac\u0103 vocea e aprins\u0103 pe server. Nu atinge baza, nu cheam\u0103 Google.",
+        "operationId": "starea_vocii_api_practice_voce_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoceStare"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Starea Vocii",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
+    "/api/practice/voce/{sursa}/{element_id}/{nr}": {
+      "get": {
+        "operationId": "bucata_de_voce_api_practice_voce__sursa___element_id___nr__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sursa",
+            "required": true,
+            "schema": {
+              "enum": [
+                "replica",
+                "replica-zilei"
+              ],
+              "title": "Sursa",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "element_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Element Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "nr",
+            "required": true,
+            "schema": {
+              "maximum": 7,
+              "minimum": 0,
+              "title": "Nr",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/mpeg": {}
+            },
+            "description": "Sunetul buc\u0103\u021bii (MP3)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "F\u0103r\u0103 sesiune"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Nu exist\u0103 (sau nu e al omului, sau vocea e oprit\u0103)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Limita de litere pe zi"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "description": "Vocea nu merge acum"
+          }
+        },
+        "summary": "Bucata De Voce",
         "tags": [
           "practice"
         ]

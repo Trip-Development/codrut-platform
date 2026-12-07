@@ -107,6 +107,17 @@ class Settings(BaseSettings):
     vertex_project_id: str = "codrut-cody"
     vertex_region: str = "europe-west4"
     vertex_credentials_path: str = "/etc/codrut/cody-vertex.json"
+    # Plicul 278: conversația cu voce (Google Text-to-Speech, Chirp 3 HD, adresa UE). Aceleași
+    # chei ca la Vertex. OPRITĂ implicit; pe probă o aprinde compose.test.yaml, pe live nu.
+    tts_enabled: bool = False
+    tts_endpoint: str = "https://eu-texttospeech.googleapis.com"
+    tts_timeout_seconds: float = Field(default=10.0, ge=1, le=30)
+    tts_max_litere: int = Field(default=3000, ge=100, le=4500)  # o cerere: cel mult 5.000 de octeți
+    tts_litere_pe_om_pe_zi: int = Field(default=5000, ge=0)
+    tts_litere_pe_zi_total: int = Field(default=30000, ge=0)
+    tts_cache_dir: str = "/app/var/tts-cache"
+    tts_cache_ore: int = Field(default=24, ge=1, le=168)
+    tts_cache_max_mb: int = Field(default=200, ge=10, le=2000)
     # MODELUL SI PRETURILE MERG IMPREUNA. Cine schimba modelul schimba si cele patru preturi
     # de mai jos, si trece prin SPEC-CODY/UNELTE/LISTA-LA-SCHIMBAREA-MODELULUI.md, toate punctele.
     # Plicul 101: la comutarea din 19 septembrie preturile au ramas ale modelului vechi, iar

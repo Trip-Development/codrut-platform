@@ -2069,6 +2069,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/practice/voce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Starea Vocii
+         * @description Dacă vocea e aprinsă pe server. Nu atinge baza, nu cheamă Google.
+         */
+        get: operations["starea_vocii_api_practice_voce_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/practice/voce/{sursa}/{element_id}/{nr}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bucata De Voce */
+        get: operations["bucata_de_voce_api_practice_voce__sursa___element_id___nr__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scoring/assignments/{assignment_id}/result": {
         parameters: {
             query?: never;
@@ -4922,6 +4959,8 @@ export interface components {
         };
         /** PracticeDailyReplyToday */
         PracticeDailyReplyToday: {
+            /** Id */
+            id?: string | null;
             /**
              * In Lucru
              * @default false
@@ -4943,6 +4982,11 @@ export interface components {
              * Format: date-time
              */
             trimisa_la: string;
+            /**
+             * Voce
+             * @default []
+             */
+            voce: ("scena" | "personaj" | "profesor")[];
         };
         /** PracticeDailySituationItem */
         PracticeDailySituationItem: {
@@ -5488,6 +5532,11 @@ export interface components {
             session_id: string;
             /** Text */
             text: string;
+            /**
+             * Voce
+             * @default []
+             */
+            voce: ("scena" | "personaj" | "profesor")[];
         };
         /** PracticeTurnSubmitResponse */
         PracticeTurnSubmitResponse: {
@@ -6328,6 +6377,11 @@ export interface components {
          * @enum {string}
          */
         UserRole: "trainer" | "participant";
+        /** VoceStare */
+        VoceStare: {
+            /** Activa */
+            activa: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -17571,6 +17625,168 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+        };
+    };
+    starea_vocii_api_practice_voce_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoceStare"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bucata_de_voce_api_practice_voce__sursa___element_id___nr__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sursa: "replica" | "replica-zilei";
+                element_id: string;
+                nr: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sunetul bucății (MP3) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mpeg": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Fără sesiune */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nu există (sau nu e al omului, sau vocea e oprită) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Limita de litere pe zi */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Vocea nu merge acum */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

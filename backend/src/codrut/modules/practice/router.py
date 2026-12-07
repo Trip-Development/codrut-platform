@@ -66,7 +66,6 @@ from codrut.modules.practice.schemas import (
     PracticeThemeItem,
     PracticeTranscribeResponse,
     PracticeTurnCreateRequest,
-    PracticeTurnResponse,
     PracticeTurnSubmitResponse,
     TrainerNoteCreateRequest,
     TrainerNoteItem,
@@ -76,6 +75,7 @@ from codrut.modules.practice.schemas import (
 )
 from codrut.modules.practice.service import PracticeSessionService
 from codrut.modules.practice.setup_service import PracticeSetupService
+from codrut.modules.practice.voce import cu_vocea, cu_vocea_zilei  # plicul 278-A
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -92,7 +92,7 @@ async def _raspuns_de_pornire(
     """
     raspuns = PracticeSessionResponse.model_validate(practice_session)
     if prima_replica is not None:
-        raspuns.first_turn = PracticeTurnResponse.model_validate(prima_replica)
+        raspuns.first_turn = cu_vocea(prima_replica)
     # Omul isi vede codul pe ecranul de exersare — plicul 138.
     profil = await session.get(ParticipantProfile, practice_session.participant_profile_id)
     raspuns.cody_alias = profil.cody_alias if profil is not None else None
@@ -182,8 +182,8 @@ async def submit_practice_turn(
         text=payload.text,
     )
     return PracticeTurnSubmitResponse(
-        participant_turn=PracticeTurnResponse.model_validate(p_turn),
-        actor_turn=PracticeTurnResponse.model_validate(actor_turn) if actor_turn else None,
+        participant_turn=cu_vocea(p_turn),
+        actor_turn=cu_vocea(actor_turn) if actor_turn else None,
         session_state=session_state,
     )
 
@@ -205,7 +205,7 @@ async def get_practice_session_history(
     )
     return PracticeSessionDetailResponse(
         session=PracticeSessionResponse.model_validate(session_obj),
-        turns=[PracticeTurnResponse.model_validate(t) for t in turns],
+        turns=[cu_vocea(t) for t in turns],
     )
 
 
@@ -331,7 +331,7 @@ async def get_conversatia_neincheiata(
     session_obj, turns = gasita
     return PracticeSessionDetailResponse(
         session=await _raspuns_de_pornire(session, session_obj, None),
-        turns=[PracticeTurnResponse.model_validate(t) for t in turns],
+        turns=[cu_vocea(t) for t in turns],
     )
 
 
@@ -413,7 +413,7 @@ async def get_daily_reply(
     """Situația zilei, replica de azi (dacă există) și seria."""
     stare = await starea_zilei(session, principal, project_id, acum=datetime.now(UTC))
     await session.commit()
-    return PracticeDailyReplyResponse(**stare)
+    return cu_vocea_zilei(stare)
 
 
 @router.post("/projects/{project_id}/replica-zilei", response_model=PracticeDailyReplyResponse)
@@ -434,7 +434,7 @@ async def submit_daily_reply(
         )
     finally:
         await redis.aclose()
-    return PracticeDailyReplyResponse(**stare)
+    return cu_vocea_zilei(stare)
 
 
 # ---- notificarea zilnică a replicii zilei (plicul 252, L3-P2) ----

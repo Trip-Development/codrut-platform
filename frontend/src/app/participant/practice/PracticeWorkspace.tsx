@@ -23,6 +23,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { MicIcon, MicOffIcon, Loader2Icon } from "lucide-react";
 import { useVoiceToText } from "@/hooks/useVoiceToText";
+import { ButonulConversatiei, RandulVocii } from "@/components/voce/ButonulConversatiei";
+import { useConversatiaCuVoce } from "@/components/voce/useConversatiaCuVoce";
+import { useVoceActiva } from "@/components/voce/useVoceActiva";
 import { textPuncteCastigate } from "../texte-177";
 import { LoadingStatus } from "@/components/shell/route-loading";
 import { formatRomanianDateTime } from "@/utils/date-format";
@@ -278,10 +281,18 @@ export function PracticeWorkspace({
           const deLaServer = venite?.find((v) => v.id === t.id);
           if (
             deLaServer &&
-            (deLaServer.text !== t.text || (deLaServer.evaluareVine === true) !== t.evaluareVine)
+            (deLaServer.text !== t.text ||
+              (deLaServer.evaluareVine === true) !== t.evaluareVine ||
+              (deLaServer.voce ?? []).join() !== (t.voce ?? []).join())
           ) {
             schimbat = true;
-            return { ...t, text: deLaServer.text, evaluareVine: deLaServer.evaluareVine === true };
+            // Plicul 278-A: și `voce`, altfel nota sosită n-ar intra în coada vocii.
+            return {
+              ...t,
+              text: deLaServer.text,
+              evaluareVine: deLaServer.evaluareVine === true,
+              voce: deLaServer.voce,
+            };
           }
           if (acum - (primaIntrebareNota.current.get(t.id) ?? acum) >= CAT_ASTEPTAM_NOTA_MS) {
             schimbat = true;
@@ -396,6 +407,7 @@ export function PracticeWorkspace({
 
   const handleEndSession = async () => {
     if (!session || isEnding) return;
+    conversatie.opreste();
     setIsEnding(true);
     setErrorMsg(null);
     try {
@@ -413,6 +425,7 @@ export function PracticeWorkspace({
   };
 
   const handleReset = () => {
+    conversatie.opreste();
     setSession(null);
     setTurns([]);
     setInputText("");
@@ -424,6 +437,7 @@ export function PracticeWorkspace({
 
   /** Inapoi la alegerea modului, cu sesiunea deschisa pastrata intreaga. */
   const handleInapoiLaAlegere = () => {
+    conversatie.opreste();
     setErrorMsg(null);
     setArataAlegerea(true);
   };
@@ -451,6 +465,15 @@ export function PracticeWorkspace({
       // numai pentru erorile tehnice neprevăzute.
       setErrorMsg(pentruOm ? err : `Eroare voce: ${err}`);
     },
+  });
+
+  // Plicul 278-A: 🎧 conversația cu voce — apare numai dacă serverul spune că vocea e aprinsă.
+  // Cât ascultă sau transcrie microfonul, Cody tace (CI-278A-6); microfonul rămâne cel de azi.
+  const voceActiva = useVoceActiva();
+  const conversatie = useConversatiaCuVoce({
+    replici: turns,
+    sursa: "replica",
+    poateVorbi: !isListening && !isTranscribing,
   });
 
   // Plicul 176: după microfon, cursorul în casetă, la capătul textului — abia când caseta s-a
@@ -636,6 +659,8 @@ export function PracticeWorkspace({
 
   // Ecran 2: Conversația activă
   const activeOption = PRACTICE_OPTIONS.find((o) => o.kind === session.kind);
+  // Plicul 278-A: 🎧 numai în role-play, cât sesiunea e deschisă, și numai cu vocea aprinsă.
+  const aratVocea = voceActiva && session.kind === "roleplay" && session.state === "open";
 
   return (
     <div className="flex flex-col gap-4 max-w-4xl mx-auto w-full h-[calc(100vh-14rem)] min-h-[500px]">
@@ -839,10 +864,13 @@ export function PracticeWorkspace({
               onKeyDown={handleKeyDown}
               placeholder={isListening ? "Ascult... vorbește liber..." : isTranscribing ? "Se transcrie mesajul audio..." : "Scrie un mesaj... (Enter pentru a trimite, Shift+Enter pentru rând nou)"}
               rows={2}
-              className="resize-none pr-28 text-sm focus-visible:ring-1"
+              className={`resize-none ${aratVocea ? "pr-36" : "pr-28"} text-sm focus-visible:ring-1`}
               disabled={isLoading || isListening || isTranscribing}
             />
             <div className="absolute right-2 bottom-2 flex items-center gap-1.5">
+              {aratVocea ? (
+                <ButonulConversatiei activ={conversatie.activ} onComuta={conversatie.comuta} />
+              ) : null}
               <Button
                 type="button"
                 variant={isListening ? "destructive" : "outline"}
@@ -873,6 +901,7 @@ export function PracticeWorkspace({
               </Button>
             </div>
           </div>
+          {aratVocea ? <RandulVocii vorbeste={conversatie.vorbeste} eroare={conversatie.eroare} /> : null}
           {/* Rândul lui Andrei, cuvânt cu cuvânt — plicul 139. Numai la role-play: acolo sunt
               note, iar evaluatorul știe ce e /feedback (`evaluare.md`). */}
           {session.kind === "roleplay" ? (
