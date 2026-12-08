@@ -20,11 +20,12 @@ const mic = vi.hoisted(() => ({
   onTranscript: null as null | ((t: string) => void),
   start: vi.fn(),
   stop: vi.fn(),
+  renunta: vi.fn(),
 }));
 vi.mock("@/hooks/useVoiceToText", () => ({
   useVoiceToText: (o: { onTranscript: (t: string) => void }) => {
     mic.onTranscript = o.onTranscript;
-    return { isListening: false, isTranscribing: false, startListening: mic.start, stopListening: mic.stop, error: null };
+    return { isListening: false, isTranscribing: false, startListening: mic.start, stopListening: mic.stop, renunta: mic.renunta, error: null };
   },
 }));
 
@@ -240,14 +241,16 @@ describe("PracticeWorkspace — 🎧 (plicul 278-A)", () => {
     expect(api.submitPracticeTurn).not.toHaveBeenCalled();
   });
 
-  it("w7 · cu 🎧 pornit, microfonul tot neatins: textul în casetă, nimic trimis, 🎤 pornește numai la atingere", async () => {
+  it("w7 · cu 🎧 pornit, 🎤 atins de om: pornește la atingere, transcrierea pleacă singură, o singură dată (278-B)", async () => {
+    api.submitPracticeTurn.mockResolvedValue({ participantTurn: { ...OMUL, text: "Bună ziua." }, actorTurn: null, sessionState: "open" });
     const caseta = await deschide();
     fireEvent.click(await screen.findByRole("button", { name: TEXTE_VOCE.porneste }));
     expect(mic.start).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTitle("Vorbește (microfon)"));
     expect(mic.start).toHaveBeenCalledTimes(1);
-    act(() => mic.onTranscript?.("Bună ziua."));
-    expect(caseta.value).toBe("Bună ziua.");
-    expect(api.submitPracticeTurn).not.toHaveBeenCalled();
+    await act(async () => mic.onTranscript?.("Bună ziua."));
+    await waitFor(() => expect(api.submitPracticeTurn).toHaveBeenCalledTimes(1));
+    expect(api.submitPracticeTurn).toHaveBeenCalledWith("sesiune-1", "Bună ziua.");
+    expect(caseta.value).toBe("");
   });
 });
