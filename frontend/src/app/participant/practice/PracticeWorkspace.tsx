@@ -26,6 +26,12 @@ import { useVoiceToText } from "@/hooks/useVoiceToText";
 import { ButonulConversatiei, RandulVocii } from "@/components/voce/ButonulConversatiei";
 import { useConversatiaCuVoce } from "@/components/voce/useConversatiaCuVoce";
 import { useVoceActiva } from "@/components/voce/useVoceActiva";
+import {
+  PAUZA_INAINTE_DE_MICROFON_MS,
+  eroareCareOpresteModul,
+  textulDeTrimis,
+  trebuieSaAsculte,
+} from "@/components/voce/bucla-microfonului";
 import { textPuncteCastigate } from "../texte-177";
 import { LoadingStatus } from "@/components/shell/route-loading";
 import { formatRomanianDateTime } from "@/utils/date-format";
@@ -314,6 +320,21 @@ export function PracticeWorkspace({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const cursorDupaMicrofon = useRef(false);
 
+  // Plicul 278-B: `MediaRecorder.onstop` ține închiderea din clipa pornirii microfonului, deci
+  // transcrierea citește modul, căsuța și trimiterea din ref-uri ținute la zi la fiecare randare.
+  const modulPornitRef = useRef(false);
+  const casetaRef = useRef("");
+  const trimiteRef = useRef<
+    (e?: React.FormEvent, textDirect?: string, optiuni?: { inapoiInCaseta?: boolean }) => Promise<void>
+  >(async () => {});
+  const opresteTotRef = useRef<() => void>(() => {});
+  const startListeningRef = useRef<() => void>(() => {});
+  // „Runda” = ultima replică a lui Cody. În runda asta microfonul a pornit deja singur (ref, pus
+  // sincron cu ceasul de 300 ms) sau s-a oprit pe „Nu s-a auzit nimic”/o eroare (stare).
+  const rundaRef = useRef<string | null>(null);
+  const rundaPornitaRef = useRef<string | null>(null);
+  const [rundaOprita, setRundaOprita] = useState<string | null>(null);
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
@@ -352,13 +373,23 @@ export function PracticeWorkspace({
 
   // `textDirect` exista pentru butonul „Da, hai": trimite fara sa atinga caseta, nici la reusita,
   // nici la eroare — ce scrisese omul ramane acolo (plicul 179).
-  const handleSendMessage = async (e?: React.FormEvent, textDirect?: string) => {
+  // Plicul 278-B: `inapoiInCaseta` = replica dictată în modul 🎧; nu se pierde niciodată: dacă nu
+  // poate pleca acum sau trimiterea pică, textul se pune înapoi în căsuță.
+  const handleSendMessage = async (
+    e?: React.FormEvent,
+    textDirect?: string,
+    optiuni?: { inapoiInCaseta?: boolean },
+  ) => {
     if (e) e.preventDefault();
     const brut = textDirect ?? inputText;
     const dinCaseta = textDirect === undefined;
     if (!session || !brut.trim() || isLoading || session.state !== "open") {
+      if (optiuni?.inapoiInCaseta && brut.trim()) setInputText(brut.trim());
       return;
     }
+    // Plicul 278-B, hotărârea 12: o trimitere de mână cât microfonul ascultă, pornește sau
+    // transcrie, cu 🎧 pornit, aruncă întâi înregistrarea.
+    if (modulPornitRef.current && !optiuni?.inapoiInCaseta) renunta();
 
     const textToSend = brut.trim();
     if (dinCaseta) setInputText("");
@@ -388,7 +419,7 @@ export function PracticeWorkspace({
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : "Eroare la trimiterea mesajului");
       setTurns((prev) => prev.filter((turn) => turn.id !== provizorie.id));
-      if (dinCaseta) setInputText(textToSend); // restabilim textul pentru retrimitere
+      if (dinCaseta || optiuni?.inapoiInCaseta) setInputText(textToSend); // restabilim textul pentru retrimitere
     } finally {
       setIsLoading(false);
     }
@@ -407,7 +438,7 @@ export function PracticeWorkspace({
 
   const handleEndSession = async () => {
     if (!session || isEnding) return;
-    conversatie.opreste();
+    opresteTot();
     setIsEnding(true);
     setErrorMsg(null);
     try {
@@ -425,7 +456,7 @@ export function PracticeWorkspace({
   };
 
   const handleReset = () => {
-    conversatie.opreste();
+    opresteTot();
     setSession(null);
     setTurns([]);
     setInputText("");
@@ -437,7 +468,7 @@ export function PracticeWorkspace({
 
   /** Inapoi la alegerea modului, cu sesiunea deschisa pastrata intreaga. */
   const handleInapoiLaAlegere = () => {
-    conversatie.opreste();
+    opresteTot();
     setErrorMsg(null);
     setArataAlegerea(true);
   };
@@ -454,9 +485,17 @@ export function PracticeWorkspace({
     error: voiceError,
     startListening,
     stopListening,
+    renunta,
   } = useVoiceToText({
-    // Plicul 176: microfonul doar scrie în casetă, la ce era deja scris; omul apasă Trimite.
     onTranscript: (transcribedText) => {
+      // Plicul 278-B: cu 🎧 pornit, replica dictată pleacă singură (căsuța + transcrierea).
+      if (modulPornitRef.current) {
+        const tot = textulDeTrimis(casetaRef.current, transcribedText);
+        setInputText("");
+        void trimiteRef.current(undefined, tot, { inapoiInCaseta: true });
+        return;
+      }
+      // Plicul 176: microfonul doar scrie în casetă, la ce era deja scris; omul apasă Trimite.
       setInputText((prev) => (prev ? `${prev} ${transcribedText}` : transcribedText));
       cursorDupaMicrofon.current = true;
     },
@@ -464,6 +503,12 @@ export function PracticeWorkspace({
       // Plicul 170: mesajele de microfon sunt deja scrise pentru om; „Eroare voce:" rămâne
       // numai pentru erorile tehnice neprevăzute.
       setErrorMsg(pentruOm ? err : `Eroare voce: ${err}`);
+      // Plicul 278-B: fără microfon sau fără permisiune 🎧 se oprește; altfel microfonul nu mai
+      // pornește singur în runda asta (fără bucle de bipuri).
+      if (modulPornitRef.current) {
+        if (eroareCareOpresteModul(err)) opresteTotRef.current();
+        else setRundaOprita(rundaRef.current);
+      }
     },
   });
 
@@ -475,6 +520,66 @@ export function PracticeWorkspace({
     sursa: "replica",
     poateVorbi: !isListening && !isTranscribing,
   });
+
+  // Plicul 278-B: oprirea modului — sunetul tace și, dacă microfonul ascultă, pornește sau
+  // transcrie, înregistrarea se aruncă (CI-278B-2 d).
+  const opresteTot = () => {
+    if (modulPornitRef.current) renunta();
+    conversatie.opreste();
+  };
+
+  useEffect(() => {
+    modulPornitRef.current = conversatie.activ;
+    casetaRef.current = inputText;
+    trimiteRef.current = handleSendMessage;
+    opresteTotRef.current = opresteTot;
+    startListeningRef.current = () => {
+      void startListening();
+    };
+  });
+
+  // Plicul 278-B: bucla. Microfonul pornește singur o dată pe rundă, după o pauză de 300 ms.
+  const ultima = turns[turns.length - 1];
+  const runda = ultima && ultima.role === "actor" ? ultima.id : null;
+  useEffect(() => {
+    rundaRef.current = runda;
+  }, [runda]);
+  const porneste = trebuieSaAsculte({
+    modulPornit: conversatie.activ,
+    gataDeAscultat: conversatie.gataDeAscultat,
+    sesiuneDeschisa: session?.state === "open" && !arataAlegerea,
+    seTrimite: isLoading,
+    asculta: isListening,
+    transcrie: isTranscribing,
+    casetaGoala: inputText.trim() === "",
+    ultimaEsteACody: runda !== null,
+    notaVine: ultima?.evaluareVine === true,
+    opritInRunda: runda !== null && rundaOprita === runda,
+    paginaVizibila: typeof document === "undefined" || document.visibilityState !== "hidden",
+  });
+  useEffect(() => {
+    if (!porneste || runda === null || rundaPornitaRef.current === runda) return;
+    rundaPornitaRef.current = runda;
+    const ceas = setTimeout(() => startListeningRef.current(), PAUZA_INAINTE_DE_MICROFON_MS);
+    return () => clearTimeout(ceas);
+  }, [porneste, runda]);
+
+  // Hotărârea 10: dacă vocea cade, microfonul nu rămâne deschis (pentru siguranță).
+  useEffect(() => {
+    if (conversatie.eroare) renunta();
+  }, [conversatie.eroare, renunta]);
+
+  // Hotărârea 11: pagina ascunsă oprește modul de tot; la fel ieșirea din pagină.
+  useEffect(() => {
+    const laSchimbare = () => {
+      if (document.visibilityState === "hidden") opresteTotRef.current();
+    };
+    document.addEventListener("visibilitychange", laSchimbare);
+    return () => {
+      document.removeEventListener("visibilitychange", laSchimbare);
+      opresteTotRef.current();
+    };
+  }, []);
 
   // Plicul 176: după microfon, cursorul în casetă, la capătul textului — abia când caseta s-a
   // deblocat (cât ascultă și transcrie e blocată, iar `focus()` n-ar face nimic). Numai după microfon.
@@ -869,7 +974,10 @@ export function PracticeWorkspace({
             />
             <div className="absolute right-2 bottom-2 flex items-center gap-1.5">
               {aratVocea ? (
-                <ButonulConversatiei activ={conversatie.activ} onComuta={conversatie.comuta} />
+                <ButonulConversatiei
+                  activ={conversatie.activ}
+                  onComuta={conversatie.activ ? opresteTot : conversatie.comuta}
+                />
               ) : null}
               <Button
                 type="button"
