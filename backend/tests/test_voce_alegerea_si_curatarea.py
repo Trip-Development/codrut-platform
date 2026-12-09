@@ -42,7 +42,7 @@ BARBATI = (
     "George",
 )
 CHARON = "ro-RO-Chirp3-HD-Charon"
-ALGENIB = "ro-RO-Chirp3-HD-Algenib"
+BARBAT = "ro-RO-Chirp3-HD-Puck"
 AOEDE = "ro-RO-Chirp3-HD-Aoede"
 DESPINA = "ro-RO-Chirp3-HD-Despina"
 
@@ -67,7 +67,7 @@ def voce():
 def test_a1_cele_20_de_prenume(voce, loc, prenume) -> None:
     v, t = voce.vocea_personajului(f"{prenume} Pop: „Bună ziua.”")
     if prenume in BARBATI:
-        assert v == ALGENIB
+        assert v == BARBAT
     else:
         assert v == (AOEDE if loc % 2 == 0 else DESPINA)  # locul 1, 3, 5, 7, 9 → Aoede
     assert t == "Bună ziua."
@@ -233,7 +233,7 @@ CAZURI_A7 = [
         None,
         None,
         3000,
-        [("personaj", ALGENIB, "Da, recunosc că am greșit.")],
+        [("personaj", BARBAT, "Da, recunosc că am greșit.")],
     ),
     ("c03-nume-strain", None, "Tudor Crețu: „Dezastru? Serios?”", None, None, 3000, []),
     ("c04-fara-nume", None, "„Termenele? Adică raportul?”", None, None, 3000, []),
@@ -265,7 +265,7 @@ CAZURI_A7 = [
         None,
         None,
         3000,
-        [("personaj", ALGENIB, "Bine.\nMai vorbim mâine.")],
+        [("personaj", BARBAT, "Bine.\nMai vorbim mâine.")],
     ),
     (
         "c08-doi-oameni",
@@ -274,7 +274,7 @@ CAZURI_A7 = [
         None,
         None,
         3000,
-        [("personaj", AOEDE, "Eu zic da."), ("personaj", ALGENIB, "Eu zic nu.")],
+        [("personaj", AOEDE, "Eu zic da."), ("personaj", BARBAT, "Eu zic nu.")],
     ),
     (
         "c09-cu-nota",
@@ -314,7 +314,7 @@ CAZURI_A7 = [
         None,
         3000,
         [
-            ("personaj", ALGENIB, "Și ce propui?"),
+            ("personaj", BARBAT, "Și ce propui?"),
             ("profesor", CHARON, "Bună întrebare de clarificare."),
         ],
     ),
@@ -337,11 +337,11 @@ CAZURI_A7 = [
         3000,
         [
             ("personaj", AOEDE, "1."),
-            ("personaj", ALGENIB, "2."),
+            ("personaj", BARBAT, "2."),
             ("personaj", AOEDE, "3."),
-            ("personaj", ALGENIB, "4."),
+            ("personaj", BARBAT, "4."),
             ("personaj", AOEDE, "5."),
-            ("personaj", ALGENIB, "6."),
+            ("personaj", BARBAT, "6."),
         ],
     ),
     ("c16-prea-lung", None, "Elena: „Un text mai lung de zece litere.”", None, None, 10, []),

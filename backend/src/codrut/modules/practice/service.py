@@ -1490,6 +1490,7 @@ class PracticeSessionService:
                 nota = asyncio.create_task(self._scrie_nota(
                     actor_turn.id, reservation_id, sarcina_notei, text_personaj,
                     result.estimated_usd, session_id, t0,
+                    cheie_om=str(principal.user_id),
                 ))
                 _NOTE_IN_LUCRU.add(nota)
                 nota.add_done_callback(_NOTE_IN_LUCRU.discard)
@@ -1505,6 +1506,8 @@ class PracticeSessionService:
         cost_actor: Decimal,
         session_id: uuid.UUID,
         t0: float,
+        *,
+        cheie_om: str | None = None,
     ) -> None:
         """Nota venită în fundal, scrisă O SINGURĂ DATĂ pe replică — plicul 247.
 
@@ -1567,6 +1570,13 @@ class PracticeSessionService:
                 "practice_nota sesiune=%s stare=%s ms=%d",
                 session_id, stare, int((time.monotonic() - t0) * 1000),
             )
+            if stare == "gata" and cheie_om:
+                try:
+                    from codrut.modules.practice import voce  # plicul 278-C
+
+                    voce.pregateste_vocea_notei(self.settings, cheie_om, evaluarea)
+                except Exception:
+                    logger.warning("practice_voce_pregatita rezultat=eroare_pornire")
         except Exception:
             logger.warning("practice_nota_esuata sesiune=%s", session_id, exc_info=True)
             try:
