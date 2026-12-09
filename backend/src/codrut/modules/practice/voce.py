@@ -2,9 +2,10 @@
 
 Vocile Google Chirp 3 HD, la adresa UE (`eu-texttospeech.googleapis.com`), cu aceleași chei ca la
 Vertex. Hotărârile lui Andrei (6 dec): profesorul și Cody vorbesc cu Charon; personajele bărbați
-cu Algenib, femeile cu Aoede și Despina, pe rând, după locul prenumelui în lista lui (locul 1, 3,
-5, 7, 9 = Aoede); un prenume care nu e în listă = fără voce. Textul de pe ecran rămâne neatins:
-vocea e un strat în plus, iar serverul hotărăște ce se citește (lista `voce` din răspunsuri).
+cu Puck (plicul 278-C, 8 dec), femeile cu Aoede și Despina, pe rând, după locul prenumelui în
+lista lui (locul 1, 3, 5, 7, 9 = Aoede); un prenume care nu e în listă = fără voce. Textul de
+pe ecran rămâne neatins: vocea e un strat în plus, iar serverul hotărăște ce se citește (lista
+`voce` din răspunsuri).
 
 Ce NU face: nu scrie nimic în bază, nu trimite textul nicăieri în afară de Google, nu scrie în
 jurnal textul, tokenul sau cine e omul, nu reîncearcă la Google, nu păstrează sunetul mai mult de
@@ -43,13 +44,14 @@ logger = logging.getLogger(__name__)
 __all__ = ["BARBATI", "FEMEI"]
 
 VOCE_PROFESOR = "ro-RO-Chirp3-HD-Charon"
-VOCE_BARBAT = "ro-RO-Chirp3-HD-Algenib"
+VOCE_BARBAT = "ro-RO-Chirp3-HD-Puck"
 VOCI_FEMEI = ("ro-RO-Chirp3-HD-Aoede", "ro-RO-Chirp3-HD-Despina")
 
 DESPARTITOR = "\n\n***\n\n"
 MAX_BUCATI_SCENA = 6
 MAX_OCTETI = 4800  # o cerere Google primește cel mult 5.000 de octeți (CI-278A-9)
 ORA_ROMANIEI = ZoneInfo("Europe/Bucharest")
+ASCULTA_SECUNDE = 600  # plicul 278-C: „omul ascultă acum” = a cerut o bucată în ultimele 10 minute
 
 # ---- curățarea și alegerea vocii (aceleași rezultate ca anexa 1 a plicului) ----
 
@@ -116,6 +118,24 @@ def _e_replica(rand: str) -> bool:
     return rand[:1] in ("„", '"')
 
 
+def _incepe_cu_prenume_din_lista(rand: str) -> bool:
+    """Plicul 278-C: primul cuvânt al rândului (litere și „-”) e un prenume din listă, oricum
+    scris."""
+    cuvant = ""
+    for c in rand:
+        if not (c.isalpha() or c == "-"):
+            break
+        cuvant += c
+    nume = "-".join(parte.capitalize() for parte in cuvant.split("-"))
+    return bool(cuvant) and (nume in FEMEI or nume in BARBATI)
+
+
+def _replica_stramba(rand: str) -> bool:
+    """Plicul 278-C: un prenume din listă cu „:” sau ghilimele, nerecunoscut ca personaj = fără voce
+    (altfel ar fi citit ca scenă, cu Charon: o femeie ar primi voce de bărbat)."""
+    return _incepe_cu_prenume_din_lista(rand) and (":" in rand or "„" in rand or '"' in rand)
+
+
 def bucatile_scenei(text_actor: str | None, max_litere: int = 3000) -> list[Bucata]:
     """Scena și personajele, pe rânduri, în ordine; rândurile vecine cu aceeași voce se unesc."""
     bucati: list[list[Any]] = []
@@ -131,10 +151,14 @@ def bucatile_scenei(text_actor: str | None, max_litere: int = 3000) -> list[Buca
                 rol = "personaj"
             elif not rest or _e_replica(rest):
                 continue  # nume din afara listei sau gol: fără voce
+            elif _replica_stramba(rand):
+                continue
             else:
                 rol, voce, citit = "scena", VOCE_PROFESOR, rand
         elif _e_replica(rand):
             continue  # replică fără nume: nu știm cine vorbește
+        elif _replica_stramba(rand):
+            continue
         else:
             rol, voce, citit = "scena", VOCE_PROFESOR, rand
         if bucati and bucati[-1][0] == rol and bucati[-1][1] == voce:
@@ -336,6 +360,13 @@ async def litere_folosite(redis: Any, cheie_om: str | None = None) -> dict[str, 
     }
 
 
+# Plicul 278-C: lacătul se eliberează atomic — se șterge numai dacă valoarea e încă a cererii.
+_ELIBEREAZA = (
+    "if redis.call('get', KEYS[1]) == ARGV[1] then "
+    "return redis.call('del', KEYS[1]) else return 0 end"
+)
+
+
 class ServiciulVocii:
     def __init__(self, settings: Settings, redis: Any, clientul: ClientulVocii) -> None:
         self.settings = settings
@@ -345,7 +376,7 @@ class ServiciulVocii:
     def _proaspat(self, fisier: Path) -> bool:
         try:
             return time.time() - fisier.stat().st_mtime < self.settings.tts_cache_ore * 3600
-        except FileNotFoundError:
+        except OSError:  # plicul 278-C (CI-278C-5): și dosarul care nu e dosar
             return False
 
     def _curatenie(self, dosar: Path) -> None:
@@ -367,7 +398,7 @@ class ServiciulVocii:
             total -= marime
 
     async def fisier_audio(
-        self, cheie_om: str, voce: str, text: str, *, rol: str = "-"
+        self, cheie_om: str, voce: str, text: str, *, rol: str = "-", jurnal: str = "practice_voce"
     ) -> tuple[Path, bool, int]:
         """(fișierul, din păstrare?, litere plătite acum). Un rând de jurnal, fără text."""
         inceput = time.monotonic()
@@ -383,7 +414,8 @@ class ServiciulVocii:
             raise
         finally:
             logger.info(
-                "practice_voce rol=%s voce=%s litere=%d cache=%s ms=%d rezultat=%s",
+                "%s rol=%s voce=%s litere=%d cache=%s ms=%d rezultat=%s",
+                jurnal,
                 rol,
                 voce.rsplit("-", 1)[-1],
                 len(text),
@@ -428,10 +460,15 @@ class ServiciulVocii:
             if self._proaspat(fisier):
                 return fisier, True, 0
             sunet = await self.clientul.sintetizeaza(text, voce)
-            dosar.mkdir(parents=True, exist_ok=True)
             temporar = dosar / f"{cheie}.{al_meu}.tmp"
-            temporar.write_bytes(sunet)
-            os.replace(temporar, fisier)
+            try:
+                dosar.mkdir(parents=True, exist_ok=True)
+                temporar.write_bytes(sunet)
+                os.replace(temporar, fisier)
+            except OSError as exc:  # plicul 278-C: discul dă 503, fără fișier rămas, fără litere
+                with contextlib.suppress(OSError):
+                    temporar.unlink(missing_ok=True)
+                raise VoceIndisponibila("disc") from exc
             try:
                 for k, ex in ((om, 3 * 86400), (zi, 3 * 86400), (luna, 40 * 86400)):
                     await self.redis.incrby(k, len(text))
@@ -442,5 +479,74 @@ class ServiciulVocii:
             return fisier, False, len(text)
         finally:
             with contextlib.suppress(RedisError):
-                if await self.redis.get(lacat) == al_meu:
-                    await self.redis.delete(lacat)
+                await self.redis.eval(_ELIBEREAZA, 1, lacat, al_meu)
+
+
+# ---- plicul 278-C: vocea notei pregătită pe server, numai pentru cine ascultă acum ----
+
+_PREGATIRI: set[asyncio.Task] = set()
+
+
+def cheie_asculta(cheie_om: str) -> str:
+    return f"codrut:voce:asculta:{cheie_om}"
+
+
+def pregateste_vocea_notei(
+    settings: Settings,
+    cheie_om: str | None,
+    text_evaluator: str | None,
+    *,
+    redis: Any = None,
+    clientul: ClientulVocii | None = None,
+) -> asyncio.Task | None:
+    """Pornește în fundal sunetul notei profesorului; întoarce sarcina sau None.
+
+    Nu aruncă niciodată."""
+    if not settings.tts_enabled or not cheie_om:
+        return None
+    bucati = [
+        b
+        for b in bucatile_replicii(None, "", text_evaluator, "gata", settings.tts_max_litere)
+        if b.rol == "profesor"
+    ]
+    if not bucati:
+        return None
+    sarcina = asyncio.create_task(
+        _pregateste(
+            settings,
+            cheie_om,
+            bucati[0],
+            redis if redis is not None else redis_al_procesului(settings),
+            clientul if clientul is not None else ClientulVocii(settings),
+        )
+    )
+    _PREGATIRI.add(sarcina)
+    sarcina.add_done_callback(_PREGATIRI.discard)
+    return sarcina
+
+
+async def _pregateste(
+    settings: Settings, cheie_om: str, bucata: Bucata, redis: Any, clientul: ClientulVocii
+) -> None:
+    try:
+        try:
+            asculta = await redis.get(cheie_asculta(cheie_om))
+        except RedisError:
+            logger.info("practice_voce_pregatita rol=profesor rezultat=indisponibil:redis")
+            return
+        if not asculta:
+            logger.info("practice_voce_pregatita rol=profesor rezultat=sarit")
+            return
+        await ServiciulVocii(settings, redis, clientul).fisier_audio(
+            cheie_om, bucata.voce, bucata.text, rol="profesor", jurnal="practice_voce_pregatita"
+        )
+    except (LimitaAtinsa, VoceIndisponibila):
+        pass  # deja în jurnal, de `fisier_audio`
+    except Exception:
+        logger.warning("practice_voce_pregatita rol=profesor rezultat=eroare")
+
+
+async def asteapta_pregatirile() -> None:
+    """Așteaptă pregătirile în lucru — pentru teste și T2 (ca `asteapta_notele`)."""
+    while _PREGATIRI:
+        await asyncio.gather(*list(_PREGATIRI), return_exceptions=True)

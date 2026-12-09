@@ -8,6 +8,7 @@ una care nu există, o bucată care nu există sau vocea oprită dau toate 404, 
 
 from __future__ import annotations
 
+import contextlib
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -106,6 +107,8 @@ async def bucata_de_voce(
     if nr >= len(bucati):
         raise _nu_exista()
     bucata = bucati[nr]
+    with contextlib.suppress(Exception):  # plicul 278-C: semnul nu strică niciodată ruta
+        await redis.set(voce.cheie_asculta(str(principal.user_id)), "1", ex=voce.ASCULTA_SECUNDE)
     serviciul = voce.ServiciulVocii(settings, redis, clientul)
     try:
         fisier, _, _ = await serviciul.fisier_audio(

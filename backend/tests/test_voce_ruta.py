@@ -85,6 +85,15 @@ class RedisFals:
             self.valori.pop(c, None)
         return len(chei)
 
+    async def eval(self, script, numkeys, *chei_si_argumente):
+        self._poate()
+        self.evaluari = getattr(self, "evaluari", 0) + 1
+        cheie, valoare = chei_si_argumente[0], chei_si_argumente[1]
+        if self.valori.get(cheie) == str(valoare):
+            self.valori.pop(cheie, None)
+            return 1
+        return 0
+
 
 class GoogleFals:
     def __init__(self, cod: int = 200, exceptie: Exception | None = None, intarziere: float = 0.0):
