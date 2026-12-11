@@ -91,9 +91,8 @@ async def test_2_testul_proiectului() -> None:
 
 @pytest.mark.asyncio
 async def test_3_legatura_spre_alt_curs_nu_trece_pe_tacute() -> None:
-    from codrut.modules.practice.teste_cunostinte.proiect import testul_proiectului
-
     from codrut.core.errors import DomainError
+    from codrut.modules.practice.teste_cunostinte.proiect import testul_proiectului
 
     async with SessionLocal() as session:
         try:
