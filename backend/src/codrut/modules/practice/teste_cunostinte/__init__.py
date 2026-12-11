@@ -25,6 +25,8 @@ INTREBARI_MAX = 20
 CORECTE_MIN = 1
 CORECTE_MAX = 2
 LITERE = ("a", "b", "c", "d")
+# plicul 281: testul aprobat pe 16 sept are 12 întrebări cu 3 variante
+VARIANTE_PERMISE = (LITERE[:3], LITERE)
 CHEI_SUS = ("curs", "versiune", "titlu", "aprobare", "intrebari")
 CHEI_INTREBARE_OBLIGATORII = ("nr", "text", "variante", "corecte")
 CHEI_INTREBARE = (*CHEI_INTREBARE_OBLIGATORII, "explicatie")
@@ -98,23 +100,23 @@ def valideaza_testul(continut: bytes) -> dict[str, Any]:
             raise TestInvalid(f"întrebarea {i}: „nr” trebuie să fie {i}")
         _text(q["text"], f"întrebarea {i}")
         variante = q["variante"]
-        if not isinstance(variante, dict) or tuple(variante) != LITERE:
-            raise TestInvalid(f"întrebarea {i}: variantele trebuie să fie exact a, b, c, d, "
-                              "în ordinea asta")
-        for litera in LITERE:
+        if not isinstance(variante, dict) or tuple(variante) not in VARIANTE_PERMISE:
+            raise TestInvalid(f"întrebarea {i}: variantele trebuie să fie a, b, c sau "
+                              "a, b, c, d, în ordinea asta")
+        for litera in variante:
             _text(variante[litera], f"întrebarea {i}, varianta {litera}")
-        if len(set(variante.values())) != len(LITERE):
+        if len(set(variante.values())) != len(variante):
             raise TestInvalid(f"întrebarea {i}: două variante sunt identice")
         corecte = q["corecte"]
         if (
             not isinstance(corecte, list)
             or not CORECTE_MIN <= len(corecte) <= CORECTE_MAX
-            or any(c not in LITERE for c in corecte)
+            or any(c not in variante for c in corecte)
             or len(set(corecte)) != len(corecte)
             or corecte != sorted(corecte)
         ):
             raise TestInvalid(f"întrebarea {i}: „corecte” trebuie să fie 1 sau 2 litere "
-                              "distincte din a–d, în ordine alfabetică")
+                              "distincte dintre variantele întrebării, în ordine alfabetică")
         if "explicatie" in q and q["explicatie"] is not None:
             _text(q["explicatie"], f"întrebarea {i}, explicația")
     return d
@@ -200,6 +202,6 @@ def incarca_testul(conexiune: sa.engine.Connection, continut: bytes) -> str:
             {"id": uuid.uuid4(), "question_id": q_id, "letter": litera,
              "text": q["variante"][litera], "is_correct": litera in q["corecte"],
              "created_at": acum, "updated_at": acum}
-            for litera in LITERE
+            for litera in q["variante"]
         ])
     return "nou"
