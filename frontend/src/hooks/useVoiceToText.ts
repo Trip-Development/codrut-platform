@@ -55,6 +55,8 @@ export function useVoiceToText(options?: UseVoiceToTextOptions) {
   const streamRef = useRef<MediaStream | null>(null);
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const animFrameRef = useRef<number | null>(null);
+  // Plicul 278-B: „renunță” = înregistrarea se aruncă, nu se transcrie, nu pleacă nimic.
+  const renuntRef = useRef(false);
 
   // Plicul 174: cât din înregistrare a ascultat ecranul și cât a fost peste pragul vorbirii.
   const masuraRef = useRef({ start: 0, stop: 0, msMasurate: 0, msPestePrag: 0, ultimulCadru: 0 });
@@ -114,6 +116,11 @@ export function useVoiceToText(options?: UseVoiceToTextOptions) {
   }, [playBeep]);
 
   const handleAudioComplete = useCallback(async (audioBlob: Blob) => {
+    if (renuntRef.current) {
+      renuntRef.current = false;
+      setIsTranscribing(false);
+      return;
+    }
     if (audioBlob.size < 100) {
       return;
     }
@@ -138,6 +145,10 @@ export function useVoiceToText(options?: UseVoiceToTextOptions) {
     setError(null);
     try {
       const res = await transcribeAudio(audioBlob);
+      if (renuntRef.current) {
+        renuntRef.current = false;
+        return;
+      }
       const text = res.text?.trim() ?? "";
       if (text) {
         setTranscript(text);
@@ -154,6 +165,10 @@ export function useVoiceToText(options?: UseVoiceToTextOptions) {
         }
       }
     } catch (err: unknown) {
+      if (renuntRef.current) {
+        renuntRef.current = false;
+        return;
+      }
       const errMsg = err instanceof Error ? err.message : "Eroare la transcrierea audio";
       setError(errMsg);
       if (options?.onError) {
@@ -165,6 +180,7 @@ export function useVoiceToText(options?: UseVoiceToTextOptions) {
   }, [options]);
 
   const startListening = useCallback(async () => {
+    renuntRef.current = false;
     setError(null);
     masuraRef.current = { start: performance.now(), stop: 0, msMasurate: 0, msPestePrag: 0, ultimulCadru: 0 };
     try {
@@ -175,6 +191,10 @@ export function useVoiceToText(options?: UseVoiceToTextOptions) {
           autoGainControl: true,
         },
       });
+      if (renuntRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
 
       const audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
@@ -272,6 +292,11 @@ export function useVoiceToText(options?: UseVoiceToTextOptions) {
     }
   }, [handleAudioComplete, playBeep, silenceThreshold, silenceTimeoutMs, stopListening, options]);
 
+  const renunta = useCallback(() => {
+    renuntRef.current = true;
+    if (mediaRecorderRef.current?.state === "recording" || streamRef.current) stopListening();
+  }, [stopListening]);
+
   const resetTranscript = useCallback(() => {
     setTranscript("");
     setError(null);
@@ -297,6 +322,7 @@ export function useVoiceToText(options?: UseVoiceToTextOptions) {
     error,
     startListening,
     stopListening,
+    renunta,
     resetTranscript,
   };
 }

@@ -2,6 +2,7 @@ import { apiFetch } from "./http";
 import { getApiBaseUrl } from "./runtime";
 import { PracticeError } from "./practice";
 import type { components } from "./generated/schema";
+import type { RolVoce } from "@/components/voce/adresa-vocii";
 
 // Plicul 251: replica zilei a omului (L2-P2). Tipurile vin din contractul pus de 236.
 type StareContract = components["schemas"]["PracticeDailyReplyResponse"];
@@ -9,11 +10,18 @@ type StareContract = components["schemas"]["PracticeDailyReplyResponse"];
 export type SituatiaZilei = { id: string; text: string; obiectivNr: number; obiectivTitlu: string };
 
 export type ReplicaDeAzi = {
+  // Plicul 278-A: id-ul replicii (ruta vocii) și bucățile care se pot asculta; `voce` apare
+  // numai când lista nu e goală.
+  id?: string;
+  voce?: RolVoce[];
   situatieId: string;
   replica: string;
   raspuns: string;
   nota: number | null;
   trimisaLa: string;
+  // Plicul 267: răspunsul profesorului vine din fundal; cât e în lucru, `raspuns` e gol.
+  // Câmpul apare numai când e adevărat, ca forma de până acum să rămână neschimbată.
+  inLucru?: boolean;
 };
 
 export type StareaZilei = {
@@ -43,6 +51,9 @@ function stareDinContract(data: StareContract): StareaZilei {
           raspuns: data.azi.raspuns,
           nota: data.azi.nota ?? null,
           trimisaLa: data.azi.trimisa_la,
+          ...(data.azi.in_lucru === true ? { inLucru: true } : {}),
+          ...(data.azi.id ? { id: data.azi.id } : {}),
+          ...(data.azi.voce && data.azi.voce.length > 0 ? { voce: data.azi.voce } : {}),
         }
       : null,
     serie: data.serie,

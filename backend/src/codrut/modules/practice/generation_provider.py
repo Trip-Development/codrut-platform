@@ -513,15 +513,21 @@ def build_generation_provider(
                 "Failed to load Vertex credentials file",
                 code="credentials_invalid",
             ) from exc
+        from codrut.modules.practice.cursa_motoare import cu_cursa  # plicul 276
+
         if len(lista) == 1:
             # Un singur motor: exact obiectul de azi, nu un lanț cu un motor.
             if lista[0] == "vertex":
-                return VertexGenerationProvider(settings, credentials=credentials, client=client)
-            return motoare.CONSTRUCTORI[lista[0]](settings, credentials, client)
-        return motoare.ComutareMotoare(
+                return cu_cursa(
+                    VertexGenerationProvider(settings, credentials=credentials, client=client),
+                    settings, lista,
+                )
+            return cu_cursa(motoare.CONSTRUCTORI[lista[0]](settings, credentials, client),
+                            settings, lista)
+        return cu_cursa(motoare.ComutareMotoare(
             [(nume, motoare.CONSTRUCTORI[nume](settings, credentials, client)) for nume in lista],
             settings,
-        )
+        ), settings, lista)
 
     raise DomainError(
         f"Unsupported generation provider: {settings.generation_provider}",

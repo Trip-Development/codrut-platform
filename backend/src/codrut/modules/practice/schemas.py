@@ -42,6 +42,14 @@ class PracticeSessionEndRequest(BaseModel):
     note: str | None = None
 
 
+# Plicul 278-A: conversația cu voce. Ecranul cere bucata `nr`; serverul hotărăște ce se citește.
+RolVoce = Literal["scena", "personaj", "profesor"]
+
+
+class VoceStare(BaseModel):
+    activa: bool
+
+
 class PracticeTurnResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -53,6 +61,8 @@ class PracticeTurnResponse(BaseModel):
     created_at: datetime
     # Plicul 247: nota profesorului e încă în lucru (vine în fundal).
     evaluare_vine: bool = False
+    # Plicul 278-A: rolurile bucăților care se pot asculta, în ordinea `nr` (gol = fără voce).
+    voce: list[RolVoce] = []
 
 
 class PracticeSessionResponse(BaseModel):
@@ -515,11 +525,14 @@ class PracticeDailySituationItem(BaseModel):
 
 
 class PracticeDailyReplyToday(BaseModel):
+    id: UUID | None = None  # plicul 278-A: ruta vocii cere replica după id
     situatie_id: UUID
     replica: str
     raspuns: str
     nota: float | None = None
     trimisa_la: datetime
+    in_lucru: bool = False  # plicul 267: răspunsul profesorului vine din fundal
+    voce: list[RolVoce] = []  # plicul 278-A
 
 
 class PracticeDailyReplyResponse(BaseModel):
@@ -533,3 +546,30 @@ class PracticeDailyReplyResponse(BaseModel):
 class PracticeDailyReplyRequest(BaseModel):
     situation_id: UUID
     replica: str
+
+
+# ---- notificarea zilnică (plicul 252, L3-P2): numai ale omului; fără nume, email sau id-uri ----
+
+
+class PracticeDailyReminderInfoResponse(BaseModel):
+    disponibila: bool
+    cheie_publica: str | None = None
+    ore: list[int]
+
+
+class PracticeDailyReminderEndpointRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    endpoint: str = Field(min_length=1, max_length=2048)
+
+
+class PracticeDailyReminderSetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    endpoint: str = Field(min_length=1, max_length=2048)
+    ora: int
+
+
+class PracticeDailyReminderStateResponse(BaseModel):
+    pornita: bool
+    ora: int | None = None

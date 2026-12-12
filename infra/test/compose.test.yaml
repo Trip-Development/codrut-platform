@@ -105,6 +105,8 @@ services:
       CODRUT_EMAIL_SUPPRESSION_FINGERPRINT_SECRET: ${CODRUT_EMAIL_SUPPRESSION_FINGERPRINT_SECRET:?Set CODRUT_EMAIL_SUPPRESSION_FINGERPRINT_SECRET in .env}
       CODRUT_CORS_ORIGINS: ${CODRUT_CORS_ORIGINS:-["https://test.cody.andreivacaru.ro"]}
       CODRUT_PUBLIC_APP_URL: ${CODRUT_PUBLIC_APP_URL:-https://test.cody.andreivacaru.ro}
+      # Notificarea zilnica (plicul 252): aici NUMAI cheia publica; privata sta unde se semneaza.
+      CODRUT_PUSH_VAPID_PUBLIC_KEY: ${CODRUT_PUSH_VAPID_PUBLIC_KEY:-}
       CODRUT_EMAIL_PROVIDER: ${CODRUT_EMAIL_PROVIDER:-brevo}
       CODRUT_EMAIL_BREVO_SANDBOX_ENABLED: ${CODRUT_EMAIL_BREVO_SANDBOX_ENABLED:-true}
       CODRUT_EMAIL_BREVO_API_KEY: ${CODRUT_EMAIL_BREVO_API_KEY:-CHEIE-INVALIDA-INTENTIONAT}
@@ -130,6 +132,11 @@ services:
       CODRUT_VERTEX_PROJECT_ID: ${CODRUT_VERTEX_PROJECT_ID:-codrut-cody}
       CODRUT_VERTEX_REGION: ${CODRUT_VERTEX_REGION:-europe-west4}
       CODRUT_VERTEX_CREDENTIALS_PATH: ${CODRUT_VERTEX_CREDENTIALS_PATH:-/etc/codrut/cody-vertex.json}
+      # Rezerva Claude și cursa — plicul 276. Aprinsă numai aici (proba, conturi de test);
+      # fără fișierul cheii, aplicația merge exact ca azi (rândul model_cursa_oprita).
+      CODRUT_MOTOR2_CURSA_ENABLED: ${CODRUT_MOTOR2_CURSA_ENABLED:-true}
+      CODRUT_ANTHROPIC_MODEL: ${CODRUT_ANTHROPIC_MODEL:-claude-haiku-5-5}
+      CODRUT_ANTHROPIC_API_KEY_PATH: /run/codrut-anthropic/cheie
       CODRUT_VERTEX_ACTOR_MODEL: ${CODRUT_VERTEX_ACTOR_MODEL:?Set CODRUT_VERTEX_ACTOR_MODEL in .env}
       CODRUT_VERTEX_EVALUATOR_MODEL: ${CODRUT_VERTEX_EVALUATOR_MODEL:?Set CODRUT_VERTEX_EVALUATOR_MODEL in .env}
       # Despartirea actor/evaluator — plicul 112, comutatorul din `config.py`.
@@ -144,6 +151,9 @@ services:
       # .env il ridica la 120: cea mai lenta replica buna masurata a venit la 80,5 s.
       CODRUT_VERTEX_TIMEOUT_SECONDS: ${CODRUT_VERTEX_TIMEOUT_SECONDS:-60}
       CODRUT_VERTEX_TIMEOUT_EVALUATOR_REPLICA_SECONDS: ${CODRUT_VERTEX_TIMEOUT_EVALUATOR_REPLICA_SECONDS:-15}
+      # Plicul 278: conversația cu voce (vocile Google) — aprins NUMAI pe probă. Pe live
+      # (compose.prod.yaml) nu există rândul, deci rămâne oprit (implicit în config.py).
+      CODRUT_TTS_ENABLED: "true"
       # Preturile modelului, in dolari pe milion de unitati — plicul 101. Implicit ca in cod
       # (gemini-3.8-flash). Se schimba odata cu modelul.
       CODRUT_PRICE_INPUT_PER_MILLION_USD: ${CODRUT_PRICE_INPUT_PER_MILLION_USD:-0.75}
@@ -155,6 +165,7 @@ services:
     volumes:
       - cody_test_campaign_assets:/app/var/campaign-assets
       - /etc/codrut/cody-vertex.json:/etc/codrut/cody-vertex.json:ro
+      - /etc/codrut/anthropic:/run/codrut-anthropic:ro
       - /opt/cody-test/BIBLIOTECA:/app/BIBLIOTECA:ro
       - /opt/cody-test/ARHIVA-SUPABASE:/app/ARHIVA-SUPABASE:ro
     depends_on:
@@ -209,6 +220,9 @@ services:
       CODRUT_EMAIL_SUPPRESSION_FINGERPRINT_SECRET: ${CODRUT_EMAIL_SUPPRESSION_FINGERPRINT_SECRET:?Set CODRUT_EMAIL_SUPPRESSION_FINGERPRINT_SECRET in .env}
       CODRUT_CORS_ORIGINS: ${CODRUT_CORS_ORIGINS:-["https://test.cody.andreivacaru.ro"]}
       CODRUT_PUBLIC_APP_URL: ${CODRUT_PUBLIC_APP_URL:-https://test.cody.andreivacaru.ro}
+      # Notificarea zilnica (plicul 252): worker-ul semneaza, deci are ambele chei.
+      CODRUT_PUSH_VAPID_PUBLIC_KEY: ${CODRUT_PUSH_VAPID_PUBLIC_KEY:-}
+      CODRUT_PUSH_VAPID_PRIVATE_KEY: ${CODRUT_PUSH_VAPID_PRIVATE_KEY:-}
       CODRUT_EMAIL_PROVIDER: ${CODRUT_EMAIL_PROVIDER:-brevo}
       CODRUT_EMAIL_BREVO_SANDBOX_ENABLED: ${CODRUT_EMAIL_BREVO_SANDBOX_ENABLED:-true}
       CODRUT_EMAIL_BREVO_API_KEY: ${CODRUT_EMAIL_BREVO_API_KEY:-CHEIE-INVALIDA-INTENTIONAT}
@@ -228,6 +242,11 @@ services:
       CODRUT_VERTEX_PROJECT_ID: ${CODRUT_VERTEX_PROJECT_ID:-codrut-cody}
       CODRUT_VERTEX_REGION: ${CODRUT_VERTEX_REGION:-europe-west4}
       CODRUT_VERTEX_CREDENTIALS_PATH: ${CODRUT_VERTEX_CREDENTIALS_PATH:-/etc/codrut/cody-vertex.json}
+      # Rezerva Claude și cursa — plicul 276. Aprinsă numai aici (proba, conturi de test);
+      # fără fișierul cheii, aplicația merge exact ca azi (rândul model_cursa_oprita).
+      CODRUT_MOTOR2_CURSA_ENABLED: ${CODRUT_MOTOR2_CURSA_ENABLED:-true}
+      CODRUT_ANTHROPIC_MODEL: ${CODRUT_ANTHROPIC_MODEL:-claude-haiku-5-5}
+      CODRUT_ANTHROPIC_API_KEY_PATH: /run/codrut-anthropic/cheie
       CODRUT_VERTEX_ACTOR_MODEL: ${CODRUT_VERTEX_ACTOR_MODEL:?Set CODRUT_VERTEX_ACTOR_MODEL in .env}
       CODRUT_VERTEX_EVALUATOR_MODEL: ${CODRUT_VERTEX_EVALUATOR_MODEL:?Set CODRUT_VERTEX_EVALUATOR_MODEL in .env}
       # Despartirea actor/evaluator — plicul 112, comutatorul din `config.py`.
@@ -251,6 +270,7 @@ services:
     volumes:
       - cody_test_campaign_assets:/app/var/campaign-assets
       - /etc/codrut/cody-vertex.json:/etc/codrut/cody-vertex.json:ro
+      - /etc/codrut/anthropic:/run/codrut-anthropic:ro
     depends_on:
       testdb:
         condition: service_healthy
