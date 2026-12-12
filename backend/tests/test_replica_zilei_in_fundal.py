@@ -513,3 +513,24 @@ async def test_doua_trimiteri_deodata() -> None:
         )).scalars().all()
     assert ramase == []
     assert rz.asteapta_raspunsurile
+
+
+# ---- plicul 288: o sarcină rămasă de la alt test nu agață așteptarea ----
+
+
+def test_asteapta_ignora_sarcinile_altei_bucle() -> None:
+    import asyncio
+
+    from codrut.modules.practice import replica_zilei as rz
+
+    veche = asyncio.new_event_loop()
+    try:
+        ramasa = veche.create_task(asyncio.sleep(3600))
+    finally:
+        veche.close()
+    rz._RASPUNSURI_IN_LUCRU.add(ramasa)
+    try:
+        asyncio.run(asyncio.wait_for(rz.asteapta_raspunsurile(), timeout=2))
+    finally:
+        rz._RASPUNSURI_IN_LUCRU.discard(ramasa)
+    assert ramasa not in rz._RASPUNSURI_IN_LUCRU

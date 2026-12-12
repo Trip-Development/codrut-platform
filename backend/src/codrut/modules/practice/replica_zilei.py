@@ -71,8 +71,18 @@ _RASPUNSURI_IN_LUCRU: set[asyncio.Task] = set()
 
 
 async def asteapta_raspunsurile() -> None:
-    """Pentru teste: așteaptă răspunsurile din fundal pornite până acum."""
-    while _RASPUNSURI_IN_LUCRU:
+    """Pentru teste: așteaptă răspunsurile din fundal pornite până acum.
+
+    Numai sarcinile nefinalizate din bucla curentă; cele terminate sau rămase de la o buclă
+    închisă (alt test) se scot din set, altfel bucla de mai jos nu se mai oprește (plicul 288).
+    """
+    bucla = asyncio.get_running_loop()
+    while True:
+        for sarcina in list(_RASPUNSURI_IN_LUCRU):
+            if sarcina.done() or sarcina.get_loop() is not bucla:
+                _RASPUNSURI_IN_LUCRU.discard(sarcina)
+        if not _RASPUNSURI_IN_LUCRU:
+            return
         await asyncio.gather(*list(_RASPUNSURI_IN_LUCRU), return_exceptions=True)
 
 # ---- funcțiile pure ----
