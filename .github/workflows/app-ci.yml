@@ -87,9 +87,9 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
           HTTP_PROXY: http://127.0.0.1:9
           HTTPS_PROXY: http://127.0.0.1:9
-          http_proxy: http://127.0.0.1:9
-          https_proxy: http://127.0.0.1:9
-        run: pnpm build
+        run: |
+          export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY"
+          pnpm build
       - name: Build output has no Google Fonts URLs
         run: |
           if grep -rIl -E 'fonts\.googleapis\.com|fonts\.gstatic\.com' .next/static .next/server; then
