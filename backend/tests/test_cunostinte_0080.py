@@ -162,7 +162,7 @@ def test_1_revizia() -> None:
         p.name for p in VERSIUNI.glob("*.py")
         if f'down_revision = "{NUME}"' in p.read_text(encoding="utf-8")
     )
-    assert urmasi == []
+    assert urmasi == ["0081_knowledge_test_answers.py"]
 
 
 # 2. Textele înghețate sunt cele aprobate

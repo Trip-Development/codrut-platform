@@ -1,0 +1,26 @@
+// Plicul 282-A: textele setărilor testului de cunoștințe, aprobate de Andrei cuvânt cu cuvânt
+// (9 dec 06:06, [282-texte-ecran]). Ce e între acolade îl pune `umple` din ecranul omului.
+export const TEXTE_TEST = {
+  TS1: "Testul de cunoștințe",
+  TS2: "Oamenii îl fac din contul lor: o dată înainte de training și o dată după.",
+  TS3: "Cursul",
+  TS4: "Trainingul nu are încă un curs. Cursul se alege o singură dată.",
+  TS5: "Alege cursul",
+  TS6: "Testul",
+  TS7: "{titlu} (versiunea {v})",
+  TS8: "Data trainingului",
+  TS9: "Ora de început",
+  TS10: "Câte zile ține trainingul",
+  TS11: "Încă un test, la 6 săptămâni după training",
+  TS12: "Înainte: până pe {zi}, la {ora}.",
+  TS13: "După: de pe {zi}, ora 16:00, până pe {zi2}, la 23:59.",
+  TS14: "La 6 săptămâni: de pe {zi} până pe {zi2}, la 23:59.",
+  TS15: "Pune data și ora de început, ca testul să se deschidă.",
+  TS16: "Cineva a trimis deja testul. Testul, data și ora nu se mai pot schimba.",
+  TS17: "Testul de la 6 săptămâni se poate porni sau opri numai până se deschide testul de la final.",
+  TS18: "Salvează testul",
+  TS19: "Salvat.",
+  TS20: "Nu am putut salva. Încearcă din nou.",
+  TS21: "Pornește întâi exersarea pe proiect, mai sus.",
+  TS22: "Nu am putut încărca setările testului. Încearcă din nou mai târziu.",
+} as const;

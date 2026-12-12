@@ -1,8 +1,8 @@
 """Testul de cunoștințe al unui proiect — plicul 279 (C2-P1). Numai citire.
 
-Versiunea fixată pe proiect (`knowledge_test_id`, o pune C2-P2 la primul răspuns) are întâietate;
-altfel, versiunea activă a cursului proiectului (`objective_catalog`). O legătură spre alt curs nu
-trece pe tăcute.
+Versiunea fixată pe proiect (`knowledge_test_id`, o alege trainerul în setări sau se fixează la
+primul test trimis) are întâietate; altfel, versiunea activă a cursului proiectului
+(`objective_catalog`). O legătură spre alt curs nu trece pe tăcute.
 """
 
 from __future__ import annotations
@@ -22,6 +22,11 @@ async def testul_proiectului(
     setari = (await session.execute(
         select(PracticeProgramSettings).where(PracticeProgramSettings.project_id == project_id)
     )).scalar_one_or_none()
+    if setari is not None and setari.knowledge_test_id is not None and not setari.objective_catalog:
+        raise DomainError(
+            "Proiectul are un test fixat, dar nu are curs.",
+            code="knowledge_test_without_course",
+        )
     if setari is None or not setari.objective_catalog:
         return None
     if setari.knowledge_test_id is not None:

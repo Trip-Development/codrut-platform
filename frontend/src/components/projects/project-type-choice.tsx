@@ -13,7 +13,7 @@ import { cn } from "@/utils/cn";
 const FARA_CODY = "Chestionare și rezultate pentru participanți. Fără exersare cu Cody.";
 
 export const PROJECT_TYPE_CHOICES: ReadonlyArray<{ value: string; label: string; explicatie: string }> = [
-  { value: "training", label: "Training", explicatie: "Exersare cu Cody. Participanții nu primesc chestionare." },
+  { value: "training", label: "Training", explicatie: "Exersare cu Cody și chestionarul înainte și după." },
   { value: "team_coaching", label: "Coaching de echipă", explicatie: FARA_CODY },
   { value: "individual_coaching", label: "Coaching individual", explicatie: FARA_CODY },
   { value: "leadership_program", label: "Program de leadership", explicatie: FARA_CODY },

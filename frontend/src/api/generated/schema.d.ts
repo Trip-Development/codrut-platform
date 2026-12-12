@@ -1909,6 +1909,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/practice/projects/{project_id}/test-cunostinte": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Knowledge Test State
+         * @description Ce test e deschis, ce a trimis omul și scorurile pe care le poate vedea.
+         */
+        get: operations["get_knowledge_test_state_api_practice_projects__project_id__test_cunostinte_get"];
+        put?: never;
+        /**
+         * Submit Knowledge Test
+         * @description Omul trimite testul; o singură dată pe moment.
+         */
+        post: operations["submit_knowledge_test_api_practice_projects__project_id__test_cunostinte_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/practice/projects/{project_id}/test-cunostinte/corectura": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Knowledge Test Review
+         * @description Răspunsurile corecte, după ce s-a închis ultimul test al proiectului.
+         */
+        get: operations["get_knowledge_test_review_api_practice_projects__project_id__test_cunostinte_corectura_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/practice/projects/{project_id}/test-cunostinte/intrebari": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Knowledge Test Questions
+         * @description Întrebările testului deschis, fără răspunsurile corecte.
+         */
+        get: operations["get_knowledge_test_questions_api_practice_projects__project_id__test_cunostinte_intrebari_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/practice/projects/{project_id}/test-cunostinte/setari": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Knowledge Test Settings
+         * @description Setările testului de cunoștințe ale proiectului, pentru trainer.
+         */
+        get: operations["get_knowledge_test_settings_api_practice_projects__project_id__test_cunostinte_setari_get"];
+        /**
+         * Save Knowledge Test Settings
+         * @description Trainerul alege cursul, testul, data și ora; după primul test trimis, nu se mai schimbă.
+         */
+        put: operations["save_knowledge_test_settings_api_practice_projects__project_id__test_cunostinte_setari_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/practice/sessions": {
         parameters: {
             query?: never;
@@ -5076,6 +5164,249 @@ export interface components {
             test_pending_note: string;
             /** Weekly Average */
             weekly_average?: components["schemas"]["EvolutionWeekPoint"][];
+        };
+        /** PracticeKnowledgeAnswerItem */
+        PracticeKnowledgeAnswerItem: {
+            /** Litere */
+            litere: string[];
+            /** Nr */
+            nr: number;
+        };
+        /** PracticeKnowledgeCourseItem */
+        PracticeKnowledgeCourseItem: {
+            /** Cheie */
+            cheie: string;
+            /** Nume */
+            nume: string;
+        };
+        /** PracticeKnowledgeNextItem */
+        PracticeKnowledgeNextItem: {
+            /**
+             * Moment
+             * @enum {string}
+             */
+            moment: "inainte" | "dupa" | "sase_saptamani";
+            /**
+             * Se Deschide La
+             * Format: date-time
+             */
+            se_deschide_la: string;
+            /** Se Deschide La Local */
+            se_deschide_la_local: string;
+        };
+        /** PracticeKnowledgeOpenItem */
+        PracticeKnowledgeOpenItem: {
+            /**
+             * Moment
+             * @enum {string}
+             */
+            moment: "inainte" | "dupa" | "sase_saptamani";
+            /**
+             * Se Inchide La
+             * Format: date-time
+             */
+            se_inchide_la: string;
+            /** Se Inchide La Local */
+            se_inchide_la_local: string;
+        };
+        /** PracticeKnowledgeOptionItem */
+        PracticeKnowledgeOptionItem: {
+            /** Litera */
+            litera: string;
+            /** Text */
+            text: string;
+        };
+        /** PracticeKnowledgeQuestionItem */
+        PracticeKnowledgeQuestionItem: {
+            /** Nr */
+            nr: number;
+            /** Text */
+            text: string;
+            /** Variante */
+            variante: components["schemas"]["PracticeKnowledgeOptionItem"][];
+        };
+        /** PracticeKnowledgeQuestionsResponse */
+        PracticeKnowledgeQuestionsResponse: {
+            /** Cel Mult Bife */
+            cel_mult_bife: number;
+            /** Intrebari */
+            intrebari: components["schemas"]["PracticeKnowledgeQuestionItem"][];
+            /**
+             * Moment
+             * @enum {string}
+             */
+            moment: "inainte" | "dupa" | "sase_saptamani";
+        };
+        /** PracticeKnowledgeReviewOptionItem */
+        PracticeKnowledgeReviewOptionItem: {
+            /** Corecta */
+            corecta: boolean;
+            /** Litera */
+            litera: string;
+            /** Text */
+            text: string;
+        };
+        /** PracticeKnowledgeReviewQuestionItem */
+        PracticeKnowledgeReviewQuestionItem: {
+            /** Bifate */
+            bifate?: string | null;
+            /** Explicatie */
+            explicatie?: string | null;
+            /** Nr */
+            nr: number;
+            /** Text */
+            text: string;
+            /** Variante */
+            variante: components["schemas"]["PracticeKnowledgeReviewOptionItem"][];
+        };
+        /** PracticeKnowledgeReviewResponse */
+        PracticeKnowledgeReviewResponse: {
+            /** Intrebari */
+            intrebari: components["schemas"]["PracticeKnowledgeReviewQuestionItem"][];
+        };
+        /** PracticeKnowledgeScoreItem */
+        PracticeKnowledgeScoreItem: {
+            /**
+             * Moment
+             * @enum {string}
+             */
+            moment: "inainte" | "dupa" | "sase_saptamani";
+            /** N */
+            n: number;
+            /** X */
+            x: number;
+        };
+        /** PracticeKnowledgeSentItem */
+        PracticeKnowledgeSentItem: {
+            /**
+             * Moment
+             * @enum {string}
+             */
+            moment: "inainte" | "dupa" | "sase_saptamani";
+            /**
+             * Trimis La
+             * Format: date-time
+             */
+            trimis_la: string;
+        };
+        /** PracticeKnowledgeSettingsRequest */
+        PracticeKnowledgeSettingsRequest: {
+            /** Curs */
+            curs?: string | null;
+            /** Data */
+            data?: string | null;
+            /** Ora */
+            ora?: string | null;
+            /**
+             * Sase Saptamani
+             * @default false
+             */
+            sase_saptamani: boolean;
+            /** Test Id */
+            test_id?: string | null;
+            /**
+             * Zile
+             * @default 1
+             */
+            zile: number;
+        };
+        /** PracticeKnowledgeSettingsResponse */
+        PracticeKnowledgeSettingsResponse: {
+            /** Are Raspunsuri */
+            are_raspunsuri: boolean;
+            /** Curs */
+            curs?: string | null;
+            /** Curs Nume */
+            curs_nume?: string | null;
+            /** Cursuri */
+            cursuri?: components["schemas"]["PracticeKnowledgeCourseItem"][];
+            /** Data */
+            data?: string | null;
+            /** Ferestre */
+            ferestre?: components["schemas"]["PracticeKnowledgeWindowItem"][];
+            /** Ora */
+            ora?: string | null;
+            /** Sase Blocat */
+            sase_blocat: boolean;
+            /** Sase Saptamani */
+            sase_saptamani: boolean;
+            /** Test Folosit */
+            test_folosit?: string | null;
+            /** Test Id */
+            test_id?: string | null;
+            /** Teste */
+            teste?: components["schemas"]["PracticeKnowledgeTestItem"][];
+            /** Zile */
+            zile: number;
+        };
+        /** PracticeKnowledgeStateResponse */
+        PracticeKnowledgeStateResponse: {
+            /** Corectura De La Local */
+            corectura_de_la_local?: string | null;
+            /**
+             * Corectura Deschisa
+             * @default false
+             */
+            corectura_deschisa: boolean;
+            deschis?: components["schemas"]["PracticeKnowledgeOpenItem"] | null;
+            /** Scoruri */
+            scoruri?: components["schemas"]["PracticeKnowledgeScoreItem"][];
+            test?: components["schemas"]["PracticeKnowledgeTestInfo"] | null;
+            /** Trimis */
+            trimis?: components["schemas"]["PracticeKnowledgeSentItem"][];
+            urmatorul?: components["schemas"]["PracticeKnowledgeNextItem"] | null;
+        };
+        /** PracticeKnowledgeSubmitRequest */
+        PracticeKnowledgeSubmitRequest: {
+            /**
+             * Moment
+             * @enum {string}
+             */
+            moment: "inainte" | "dupa" | "sase_saptamani";
+            /** Raspunsuri */
+            raspunsuri: components["schemas"]["PracticeKnowledgeAnswerItem"][];
+        };
+        /** PracticeKnowledgeTestInfo */
+        PracticeKnowledgeTestInfo: {
+            /** Cel Mult Bife */
+            cel_mult_bife: number;
+            /** N */
+            n: number;
+            /** Titlu */
+            titlu: string;
+        };
+        /** PracticeKnowledgeTestItem */
+        PracticeKnowledgeTestItem: {
+            /** Activ */
+            activ: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Titlu */
+            titlu: string;
+            /** Versiune */
+            versiune: number;
+        };
+        /** PracticeKnowledgeWindowItem */
+        PracticeKnowledgeWindowItem: {
+            /** De La */
+            de_la?: string | null;
+            /** De La Local */
+            de_la_local?: string | null;
+            /**
+             * Moment
+             * @enum {string}
+             */
+            moment: "inainte" | "dupa" | "sase_saptamani";
+            /**
+             * Pana La
+             * Format: date-time
+             */
+            pana_la: string;
+            /** Pana La Local */
+            pana_la_local: string;
         };
         /** PracticeObjectiveChoiceResponse */
         PracticeObjectiveChoiceResponse: {
@@ -16952,6 +17283,470 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PracticeSetupResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_knowledge_test_state_api_practice_projects__project_id__test_cunostinte_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeKnowledgeStateResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    submit_knowledge_test_api_practice_projects__project_id__test_cunostinte_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeKnowledgeSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeKnowledgeStateResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_knowledge_test_review_api_practice_projects__project_id__test_cunostinte_corectura_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeKnowledgeReviewResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_knowledge_test_questions_api_practice_projects__project_id__test_cunostinte_intrebari_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeKnowledgeQuestionsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_knowledge_test_settings_api_practice_projects__project_id__test_cunostinte_setari_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeKnowledgeSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_knowledge_test_settings_api_practice_projects__project_id__test_cunostinte_setari_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeKnowledgeSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeKnowledgeSettingsResponse"];
                 };
             };
             /** @description Bad Request */
