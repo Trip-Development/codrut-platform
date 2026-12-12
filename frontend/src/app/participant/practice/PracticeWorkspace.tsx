@@ -36,6 +36,7 @@ import { textPuncteCastigate } from "../texte-177";
 import { LoadingStatus } from "@/components/shell/route-loading";
 import { formatRomanianDateTime } from "@/utils/date-format";
 import { ObiectivulCurent } from "../obiectiv/ObiectivulCurent";
+import { CartonasulTestului } from "../test-cunostinte/CartonasulTestului";
 
 // Replica omului intra in fir IMEDIAT ce apasa trimite — plicul 83, cerinta lui Andrei.
 //
@@ -191,10 +192,13 @@ export function PracticeWorkspace({
   projectId,
   quizEnabled = false,
   obiectivHref,
+  testHref,
 }: {
   projectId?: string | null;
   /** Unde își alege omul obiectivul — plicul 232. Fără el, ecranul e cel de dinainte. */
   obiectivHref?: string;
+  /** Pagina testului de cunoștințe — plicul 282-A. Fără ea, ecranul e cel de dinainte. */
+  testHref?: string;
   /**
    * „Verificăm cât ai reținut" e aprins pe proiectul ăsta? — plicul 128, partea E.
    *
@@ -642,6 +646,8 @@ export function PracticeWorkspace({
             </div>
           </div>
         ) : null}
+
+        {testHref && projectId ? <CartonasulTestului projectId={projectId} testHref={testHref} /> : null}
 
         {obiectivHref && projectId ? (
           <ObiectivulCurent

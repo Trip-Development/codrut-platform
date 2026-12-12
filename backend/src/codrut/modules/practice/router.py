@@ -50,6 +50,12 @@ from codrut.modules.practice.schemas import (
     PracticeDailyReplyResponse,
     PracticeDashboardResponse,
     PracticeEvolutionResponse,
+    PracticeKnowledgeQuestionsResponse,
+    PracticeKnowledgeReviewResponse,
+    PracticeKnowledgeSettingsRequest,
+    PracticeKnowledgeSettingsResponse,
+    PracticeKnowledgeStateResponse,
+    PracticeKnowledgeSubmitRequest,
     PracticeObjectiveChoiceResponse,
     PracticeObjectiveChooseRequest,
     PracticeObjectivesResponse,
@@ -75,6 +81,8 @@ from codrut.modules.practice.schemas import (
 )
 from codrut.modules.practice.service import PracticeSessionService
 from codrut.modules.practice.setup_service import PracticeSetupService
+from codrut.modules.practice.teste_cunostinte import raspunsuri
+from codrut.modules.practice.teste_cunostinte import setari as setari_testului
 from codrut.modules.practice.voce import cu_vocea, cu_vocea_zilei  # plicul 278-A
 
 logger = logging.getLogger(__name__)
@@ -657,3 +665,105 @@ async def send_training_invitations(
     )
     await session.commit()
     return [TrainingInvitationSendItem(**r) for r in randuri]
+
+
+# ---- testul de cunoștințe (plicul 282-A, C2-P2/P3) ----
+# Omul: numai ale lui, ca la acord, plus rândul lui în proiect. Trainerul: paza pe proiect
+# (`require_project_trainer`, CI-282-1). Nimic de aici nu ajunge la model sau în jurnal.
+
+
+@router.get(
+    "/projects/{project_id}/test-cunostinte", response_model=PracticeKnowledgeStateResponse
+)
+async def get_knowledge_test_state(
+    project_id: UUID,
+    principal: Annotated[SessionPrincipal, Depends(current_principal)],
+    session: Annotated[AsyncSession, Depends(db_session)],
+) -> PracticeKnowledgeStateResponse:
+    """Ce test e deschis, ce a trimis omul și scorurile pe care le poate vedea."""
+    return PracticeKnowledgeStateResponse(**await raspunsuri.starea_mea(
+        session, principal, project_id
+    ))
+
+
+@router.get(
+    "/projects/{project_id}/test-cunostinte/intrebari",
+    response_model=PracticeKnowledgeQuestionsResponse,
+)
+async def get_knowledge_test_questions(
+    project_id: UUID,
+    principal: Annotated[SessionPrincipal, Depends(current_principal)],
+    session: Annotated[AsyncSession, Depends(db_session)],
+) -> PracticeKnowledgeQuestionsResponse:
+    """Întrebările testului deschis, fără răspunsurile corecte."""
+    return PracticeKnowledgeQuestionsResponse(**await raspunsuri.intrebarile(
+        session, principal, project_id
+    ))
+
+
+@router.post(
+    "/projects/{project_id}/test-cunostinte", response_model=PracticeKnowledgeStateResponse
+)
+async def submit_knowledge_test(
+    project_id: UUID,
+    payload: PracticeKnowledgeSubmitRequest,
+    principal: Annotated[SessionPrincipal, Depends(current_principal)],
+    session: Annotated[AsyncSession, Depends(db_session)],
+) -> PracticeKnowledgeStateResponse:
+    """Omul trimite testul; o singură dată pe moment."""
+    stare = await raspunsuri.trimite(
+        session, principal, project_id, payload.moment,
+        [r.model_dump() for r in payload.raspunsuri],
+    )
+    await session.commit()
+    return PracticeKnowledgeStateResponse(**stare)
+
+
+@router.get(
+    "/projects/{project_id}/test-cunostinte/corectura",
+    response_model=PracticeKnowledgeReviewResponse,
+)
+async def get_knowledge_test_review(
+    project_id: UUID,
+    principal: Annotated[SessionPrincipal, Depends(current_principal)],
+    session: Annotated[AsyncSession, Depends(db_session)],
+) -> PracticeKnowledgeReviewResponse:
+    """Răspunsurile corecte, după ce s-a închis ultimul test al proiectului."""
+    return PracticeKnowledgeReviewResponse(**await raspunsuri.corectura_mea(
+        session, principal, project_id
+    ))
+
+
+@router.get(
+    "/projects/{project_id}/test-cunostinte/setari",
+    response_model=PracticeKnowledgeSettingsResponse,
+)
+async def get_knowledge_test_settings(
+    project_id: UUID,
+    principal: Annotated[SessionPrincipal, Depends(current_principal)],
+    session: Annotated[AsyncSession, Depends(db_session)],
+) -> PracticeKnowledgeSettingsResponse:
+    """Setările testului de cunoștințe ale proiectului, pentru trainer."""
+    await require_project_trainer(session, principal, project_id)
+    return PracticeKnowledgeSettingsResponse(**await setari_testului.setarile(session, project_id))
+
+
+@router.put(
+    "/projects/{project_id}/test-cunostinte/setari",
+    response_model=PracticeKnowledgeSettingsResponse,
+)
+async def save_knowledge_test_settings(
+    project_id: UUID,
+    payload: PracticeKnowledgeSettingsRequest,
+    principal: Annotated[SessionPrincipal, Depends(current_principal)],
+    session: Annotated[AsyncSession, Depends(db_session)],
+) -> PracticeKnowledgeSettingsResponse:
+    """Trainerul alege cursul, testul, data și ora; după primul test trimis, nu se mai schimbă."""
+    await require_project_trainer(session, principal, project_id)
+    stare = await setari_testului.salveaza(
+        session, project_id,
+        curs=payload.curs, test_id=payload.test_id, data=payload.data, ora=payload.ora,
+        zile=payload.zile, sase_saptamani=payload.sase_saptamani,
+    )
+    await session.commit()
+    return PracticeKnowledgeSettingsResponse(**stare)

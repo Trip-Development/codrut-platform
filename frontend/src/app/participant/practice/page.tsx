@@ -71,6 +71,7 @@ export default async function ParticipantPracticePage({
           projectId={summary.projectId}
           quizEnabled={quizEnabled}
           obiectivHref={participantScopedHref("/participant/obiectiv", scopeParams)}
+          testHref={participantScopedHref("/participant/test-cunostinte", scopeParams)}
         />
       </>
     </AppShell>
