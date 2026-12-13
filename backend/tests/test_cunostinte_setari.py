@@ -10,7 +10,12 @@ import pytest
 from sqlalchemy import select, text
 
 from codrut.core.database import SessionLocal
-from test_cunostinte_barem import context_cu_test, ingheata, raspunsuri_bune
+from test_cunostinte_barem import (  # noqa: F401 — curățenia CI-282AM-1, autouse
+    context_cu_test,
+    curata_proiectele_testului,
+    ingheata,
+    raspunsuri_bune,
+)
 from test_paza_trainerului_rute import _context_complet
 from test_practice_router import make_test_client, setup_practice_context
 
