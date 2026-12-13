@@ -3,17 +3,19 @@ import {
   AlertTriangleIcon,
   BookOpenIcon,
   CalendarIcon,
-  CheckCircleIcon,
   ChevronRightIcon,
   TrendingUpIcon,
   UsersIcon,
-  XCircleIcon,
   ZapIcon,
 } from "lucide-react";
 
 import type { TrainingRoom as TrainingRoomData } from "@/api/practice";
+import type { RezultateleTestului } from "@/api/test-cunostinte";
 import { Card } from "@/components/ui/card";
 import { CULOARE_NIVEL } from "@/lib/culori-nivel";
+
+import { TEXTE_TEST } from "./settings/texte-test";
+import { scorulOmului, TestulDeCunostinteBloc } from "./TestulDeCunostinteBloc";
 
 /**
  * Camera de training — ecranul proiectului.
@@ -48,8 +50,6 @@ function umplereScor(scor: number): string {
 const VERDE = "var(--success-ink)";
 const ROSU = "var(--danger-ink)";
 const NEUTRU = "var(--muted-foreground)";
-// Pe tema întunecată textul de brand e `--brand-text`; pe cea deschisă e același vișiniu.
-const BRAND = "var(--brand-text)";
 
 function dataRo(iso: string | null): string {
   if (!iso) return "Niciodată";
@@ -59,13 +59,16 @@ function dataRo(iso: string | null): string {
 export function TrainingRoom({
   room,
   basePath,
+  rezultate,
 }: {
   room: TrainingRoomData;
   basePath: string;
+  /** Scorurile testului de cunoștințe (plicul 282-B); lipsă = blocul nu apare, celulele au „—”. */
+  rezultate?: RezultateleTestului | null;
 }) {
   return (
     <div className="flex flex-col gap-5">
-      {/* ── antet: tema · Activează Test OUT · Editează ── */}
+      {/* ── antet: tema · Editează ── */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-foreground">{room.projectName}</h2>
@@ -74,14 +77,6 @@ export function TrainingRoom({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled
-            title="Testul de ieșire vine în pasul următor al plicului 30."
-            className="rounded-md border px-3 py-2 text-sm font-medium text-muted-foreground opacity-60"
-          >
-            {room.testOutActive ? "Test OUT: Activ" : "Activează Test OUT"}
-          </button>
           <Link
             href={`${basePath}/settings`}
             className="rounded-md border px-3 py-2 text-sm font-medium text-foreground"
@@ -161,20 +156,6 @@ export function TrainingRoom({
         <h3 className="text-base font-semibold text-foreground">Participare &amp; Engagement</h3>
         <div className="mt-5 grid grid-cols-2 gap-6 lg:grid-cols-4">
           <Bara
-            eticheta="Test IN completat"
-            numar={room.testInCompleted}
-            total={room.participantsTotal}
-            culoare={BRAND}
-            icon={<CheckCircleIcon className="size-4" aria-hidden />}
-          />
-          <Bara
-            eticheta="Test OUT completat"
-            numar={room.testOutCompleted}
-            total={room.participantsTotal}
-            culoare={VERDE}
-            icon={<CheckCircleIcon className="size-4" aria-hidden />}
-          />
-          <Bara
             eticheta="Activi (7 zile)"
             numar={room.activeCount}
             total={room.participantsTotal}
@@ -190,6 +171,9 @@ export function TrainingRoom({
           />
         </div>
       </Card>
+
+      {/* ── testul de cunoștințe (plicul 282-B), în locul cifrelor „Test IN/OUT completat” ── */}
+      {rezultate ? <TestulDeCunostinteBloc rezultate={rezultate} basePath={basePath} /> : null}
 
       {/* ── Evoluție per Competență — Echipă ── */}
       <Card className="p-5">
@@ -370,8 +354,8 @@ export function TrainingRoom({
                 {/* plicul 138: corespondența cod–nume o vede numai trainerul */}
                 <th className="p-4 font-medium">Cod Cody</th>
                 <th className="p-4 font-medium">Status</th>
-                <th className="p-4 text-center font-medium">Test IN</th>
-                <th className="p-4 text-center font-medium">Test OUT</th>
+                <th className="p-4 text-center font-medium">{TEXTE_TEST.TB3}</th>
+                <th className="p-4 text-center font-medium">{TEXTE_TEST.TB4}</th>
                 <th className="p-4 font-medium">Scor Curent</th>
                 <th className="p-4 font-medium">Sesiuni</th>
                 <th className="p-4 font-medium">Ultima activitate</th>
@@ -414,19 +398,11 @@ export function TrainingRoom({
                         {p.inactive ? "Inactiv" : "Activ"}
                       </span>
                     </td>
-                    <td className="p-4 text-center">
-                      {p.hasTestIn ? (
-                        <CheckCircleIcon className="mx-auto size-4" style={{ color: BRAND }} aria-label="da" />
-                      ) : (
-                        <XCircleIcon className="mx-auto size-4 text-muted-foreground/40" aria-label="nu" />
-                      )}
+                    <td className="p-4 text-center text-sm">
+                      {scorulOmului(rezultate, p.participantProfileId, "inainte")}
                     </td>
-                    <td className="p-4 text-center">
-                      {p.hasTestOut ? (
-                        <CheckCircleIcon className="mx-auto size-4" style={{ color: VERDE }} aria-label="da" />
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
+                    <td className="p-4 text-center text-sm">
+                      {scorulOmului(rezultate, p.participantProfileId, "dupa")}
                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-2">

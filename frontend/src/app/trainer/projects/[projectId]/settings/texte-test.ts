@@ -23,4 +23,13 @@ export const TEXTE_TEST = {
   TS20: "Nu am putut salva. Încearcă din nou.",
   TS21: "Pornește întâi exersarea pe proiect, mai sus.",
   TS22: "Nu am putut încărca setările testului. Încearcă din nou mai târziu.",
+  // plicul 282-B: scorurile testului pe ecranele trainerului (aceeași aprobare)
+  TB1: "{moment}: {a} din {b} oameni, în medie {x} din {n}.",
+  TB2: "{moment}: niciun om încă.",
+  TB3: "Înainte",
+  TB4: "După",
+  TB5: "La 6 săptămâni",
+  TB6: "{x} din {n}",
+  TB7: "Scorul înseamnă la câte întrebări omul a bifat exact variantele corecte.",
+  TB8: "Setările testului",
 } as const;

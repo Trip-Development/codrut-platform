@@ -8799,6 +8799,173 @@
         "title": "PracticeKnowledgeQuestionsResponse",
         "type": "object"
       },
+      "PracticeKnowledgeResultGroupItem": {
+        "properties": {
+          "din": {
+            "title": "Din",
+            "type": "integer"
+          },
+          "media": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media"
+          },
+          "moment": {
+            "enum": [
+              "inainte",
+              "dupa",
+              "sase_saptamani"
+            ],
+            "title": "Moment",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "trimis": {
+            "title": "Trimis",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "moment",
+          "trimis",
+          "din",
+          "n"
+        ],
+        "title": "PracticeKnowledgeResultGroupItem",
+        "type": "object"
+      },
+      "PracticeKnowledgeResultPersonItem": {
+        "properties": {
+          "dupa": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PracticeKnowledgeResultScoreItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inainte": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PracticeKnowledgeResultScoreItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "participant_profile_id": {
+            "format": "uuid",
+            "title": "Participant Profile Id",
+            "type": "string"
+          },
+          "sase_saptamani": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PracticeKnowledgeResultScoreItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "participant_profile_id"
+        ],
+        "title": "PracticeKnowledgeResultPersonItem",
+        "type": "object"
+      },
+      "PracticeKnowledgeResultScoreItem": {
+        "properties": {
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "trimis_la": {
+            "format": "date-time",
+            "title": "Trimis La",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "n",
+          "trimis_la"
+        ],
+        "title": "PracticeKnowledgeResultScoreItem",
+        "type": "object"
+      },
+      "PracticeKnowledgeResultTestItem": {
+        "properties": {
+          "titlu": {
+            "title": "Titlu",
+            "type": "string"
+          },
+          "versiune": {
+            "title": "Versiune",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "titlu",
+          "versiune"
+        ],
+        "title": "PracticeKnowledgeResultTestItem",
+        "type": "object"
+      },
+      "PracticeKnowledgeResultsResponse": {
+        "properties": {
+          "are_ora": {
+            "title": "Are Ora",
+            "type": "boolean"
+          },
+          "grup": {
+            "items": {
+              "$ref": "#/components/schemas/PracticeKnowledgeResultGroupItem"
+            },
+            "title": "Grup",
+            "type": "array"
+          },
+          "oameni": {
+            "items": {
+              "$ref": "#/components/schemas/PracticeKnowledgeResultPersonItem"
+            },
+            "title": "Oameni",
+            "type": "array"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PracticeKnowledgeResultTestItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "are_ora"
+        ],
+        "title": "PracticeKnowledgeResultsResponse",
+        "type": "object"
+      },
       "PracticeKnowledgeReviewOptionItem": {
         "properties": {
           "corecta": {
@@ -27081,6 +27248,100 @@
           }
         },
         "summary": "Get Knowledge Test Questions",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
+    "/api/practice/projects/{project_id}/test-cunostinte/rezultate": {
+      "get": {
+        "description": "Scorurile testului de cuno\u0219tin\u021be pe proiect, pentru trainer (plicul 282-B, CI-282-1).",
+        "operationId": "get_knowledge_test_results_api_practice_projects__project_id__test_cunostinte_rezultate_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeKnowledgeResultsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Knowledge Test Results",
         "tags": [
           "practice"
         ]

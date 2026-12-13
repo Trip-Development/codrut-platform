@@ -73,4 +73,22 @@ describe("api/test-cunostinte", () => {
     expect(init.method).toBe("PUT");
     expect(JSON.parse(init.body)).toEqual({ curs: "c", test_id: "t2", data: "2027-01-12", ora: "09:00", zile: 2, sase_saptamani: true });
   });
+
+  it("getRezultateleTestului (282-B): GET …/rezultate cu antetele serverului; null la eroare", async () => {
+    const { getRezultateleTestului } = await import("./test-cunostinte");
+    http.apiFetch.mockResolvedValue(raspuns({ are_ora: true, test: { titlu: "T", versiune: 2 },
+      oameni: [{ participant_profile_id: "a", inainte: { x: 12, n: 20, trimis_la: "z" }, dupa: null, sase_saptamani: null }],
+      grup: [{ moment: "dupa", trimis: 2, din: 3, media: 15.5, n: 20 }] }));
+    const r = await getRezultateleTestului("p", { headers: { cookie: "c=1" } });
+    const [url, init] = http.apiFetch.mock.calls[0];
+    expect(url).toBe(`${BAZA}/rezultate`);
+    expect(init.headers).toEqual({ cookie: "c=1" });
+    expect(r?.oameni[0]).toEqual({ participantProfileId: "a", inainte: { x: 12, n: 20, trimisLa: "z" },
+      dupa: null, saseSaptamani: null });
+    expect(r?.grup[0].media).toBe(15.5);
+    http.apiFetch.mockResolvedValue(raspuns({}, false));
+    expect(await getRezultateleTestului("p")).toBeNull();
+    http.apiFetch.mockRejectedValue(new Error("rețea"));
+    expect(await getRezultateleTestului("p")).toBeNull();
+  });
 });

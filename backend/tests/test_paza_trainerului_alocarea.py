@@ -94,4 +94,4 @@ def test_paza_nu_scrie_in_jurnal_si_temele_raman_singurul_apel_pe_rol() -> None:
 
     router = (SRC / "practice" / "router.py").read_text(encoding="utf-8")
     assert router.count("require_trainer_principal(principal)") == 1
-    assert router.count("require_project_trainer(") == 11
+    assert router.count("require_project_trainer(") == 12

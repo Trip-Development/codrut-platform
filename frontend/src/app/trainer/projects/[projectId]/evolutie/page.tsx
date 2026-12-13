@@ -3,9 +3,13 @@ import { CheckCircleIcon } from "lucide-react";
 
 import { getProjectEvolution } from "@/api/practice";
 import { getServerApiRequestOptions } from "@/api/server-request";
+import { getRezultateleTestului } from "@/api/test-cunostinte";
 import { Card } from "@/components/ui/card";
 import { culoareNivel } from "@/lib/culori-nivel";
 import { ScaledBar } from "@/components/reports/native-charts";
+
+import { TEXTE_TEST } from "../settings/texte-test";
+import { scorulOmului, TestulDeCunostinteBloc } from "../TestulDeCunostinteBloc";
 
 /**
  * Fila „Evoluție competențe" — portată din aplicația veche
@@ -17,8 +21,8 @@ import { ScaledBar } from "@/components/reports/native-charts";
  * Singurele culori copiate ca atare sunt cele patru ale nivelurilor: sunt limbaj,
  * nu decor. Vin din backend (`color`), din aceeași sursă ca restul aplicației.
  *
- * Coloanele Test IN / Test OUT rămân la locul lor, goale, cu rândul care spune
- * când se completează. Ele vin la plicul 30.
+ * Testul de cunoștințe (plicul 282-B): blocul de grup în locul contoarelor vechi, iar în tabelul
+ * oamenilor scorul fiecăruia, „înainte” și „după”.
  */
 export default async function ProjectEvolutionPage({
   params,
@@ -29,7 +33,10 @@ export default async function ProjectEvolutionPage({
     params,
     getServerApiRequestOptions(),
   ]);
-  const data = await getProjectEvolution(projectId, requestOptions);
+  const [data, rezultate] = await Promise.all([
+    getProjectEvolution(projectId, requestOptions),
+    getRezultateleTestului(projectId, requestOptions),
+  ]);
 
   // Fila nu are voie sa crape, orice ar fi. `getProjectEvolution` prinde si
   // exceptiile, nu doar raspunsurile ne-OK, si intoarce `null`; aici se arata un
@@ -86,7 +93,7 @@ export default async function ProjectEvolutionPage({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* ── butonul „Activează Test OUT", sus, ca în aplicația veche ── */}
+      {/* ── antetul filei ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-foreground">Evoluție competențe</h2>
@@ -94,22 +101,13 @@ export default async function ProjectEvolutionPage({
             Nivelul de acum vine din sesiunile cu Cody.
           </p>
         </div>
-        <button
-          type="button"
-          disabled
-          title={data.testPendingNote}
-          className="rounded-md border px-3 py-2 text-sm font-medium text-muted-foreground opacity-60"
-        >
-          {data.testOutEnabled ? "Test OUT: Activ" : "Activează Test OUT"}
-        </button>
       </div>
 
       {faraSesiuni ? (
         <Card className="p-5">
           <p className="text-sm text-muted-foreground">
             Încă nicio sesiune de exersare pe proiectul ăsta. Cifrele apar aici după ce
-            un participant termină prima conversație cu Cody. Coloanele Test IN și
-            Test OUT {data.testPendingNote}.
+            un participant termină prima conversație cu Cody.
           </p>
         </Card>
       ) : null}
@@ -118,17 +116,15 @@ export default async function ProjectEvolutionPage({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Counter label="Participanți" value={String(data.participantsTotal)} />
         <Counter label="Activi în sesiuni" value={String(data.participantsActive)} />
-        <Counter
-          label="Test IN completat"
-          value={data.testInCompleted === null ? "—" : String(data.testInCompleted)}
-          note={data.testInCompleted === null ? data.testPendingNote : undefined}
-        />
-        <Counter
-          label="Test OUT completat"
-          value="—"
-          note={data.testPendingNote}
-        />
       </div>
+
+      {/* ── testul de cunoștințe (plicul 282-B), în locul contoarelor „Test IN/OUT completat” ── */}
+      {rezultate ? (
+        <TestulDeCunostinteBloc
+          rezultate={rezultate}
+          basePath={`/trainer/projects/${projectId}`}
+        />
+      ) : null}
 
       {/* ── Evoluție per Competență — Echipă ── */}
       <Card className="p-5">
@@ -223,8 +219,8 @@ export default async function ProjectEvolutionPage({
             <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
               <tr>
                 <th className="px-5 py-3 font-medium">Nume</th>
-                <th className="px-4 py-3 text-center font-medium">Test IN</th>
-                <th className="px-4 py-3 text-center font-medium">Test OUT</th>
+                <th className="px-4 py-3 text-center font-medium">{TEXTE_TEST.TB3}</th>
+                <th className="px-4 py-3 text-center font-medium">{TEXTE_TEST.TB4}</th>
                 <th className="px-4 py-3 text-center font-medium">Nivel actual</th>
                 <th className="px-4 py-3 text-center font-medium">Sesiuni</th>
               </tr>
@@ -254,8 +250,12 @@ export default async function ProjectEvolutionPage({
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-center text-muted-foreground">—</td>
-                    <td className="px-4 py-3 text-center text-muted-foreground">—</td>
+                    <td className="px-4 py-3 text-center">
+                      {scorulOmului(rezultate, p.participantProfileId, "inainte")}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {scorulOmului(rezultate, p.participantProfileId, "dupa")}
+                    </td>
                     <td className="px-4 py-3 text-center">
                       {p.currentAverage === null ? (
                         <span className="text-muted-foreground">—</span>
@@ -272,9 +272,6 @@ export default async function ProjectEvolutionPage({
             </tbody>
           </table>
         </div>
-        <p className="border-t px-5 py-3 text-xs text-muted-foreground">
-          Coloanele Test IN și Test OUT {data.testPendingNote}.
-        </p>
       </Card>
     </div>
   );
