@@ -133,6 +133,7 @@ jobs:
       - changes
       - backend
       - frontend
+      - frontend-build
       - infra
       - automation
     steps:
@@ -144,6 +145,7 @@ jobs:
           BACKEND_RESULT: ${{ needs.backend.result }}
           FRONTEND_REQUIRED: ${{ needs.changes.outputs.frontend }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
+          FRONTEND_BUILD_RESULT: ${{ needs.frontend-build.result }}
           INFRA_REQUIRED: ${{ needs.changes.outputs.infra }}
           INFRA_RESULT: ${{ needs.infra.result }}
           AUTOMATION_REQUIRED: ${{ needs.changes.outputs.automation }}
@@ -173,5 +175,6 @@ jobs:
 
           verify_check BACKEND_RESULT "${BACKEND_REQUIRED}" "${BACKEND_RESULT}"
           verify_check FRONTEND_RESULT "${FRONTEND_REQUIRED}" "${FRONTEND_RESULT}"
+          verify_check FRONTEND_BUILD_RESULT "${FRONTEND_REQUIRED}" "${FRONTEND_BUILD_RESULT}"
           verify_check INFRA_RESULT "${INFRA_REQUIRED}" "${INFRA_RESULT}"
           verify_check AUTOMATION_RESULT "${AUTOMATION_REQUIRED}" "${AUTOMATION_RESULT}"
