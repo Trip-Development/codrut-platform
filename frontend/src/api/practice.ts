@@ -1,5 +1,6 @@
 import { apiFetch } from "./http";
 import { getApiBaseUrl } from "./runtime";
+import type { RolVoce } from "@/components/voce/adresa-vocii";
 
 export type SessionKind = "roleplay" | "coaching" | "knowledge" | "research";
 export type SessionState = "open" | "closed";
@@ -15,7 +16,14 @@ export type PracticeTurn = {
   expiresAt: string;
   // Plicul 247: nota profesorului e încă în lucru (vine în fundal).
   evaluareVine?: boolean;
+  // Plicul 278-A: bucățile care se pot asculta; câmpul apare numai când lista nu e goală.
+  voce?: RolVoce[];
 };
+
+// Plicul 278-A: `voce` se pune numai când lista nu e goală, ca forma de până acum să rămână.
+function cuVoce(voce: unknown): { voce?: RolVoce[] } {
+  return Array.isArray(voce) && voce.length > 0 ? { voce: voce as RolVoce[] } : {};
+}
 
 export type PracticeSession = {
   id: string;
@@ -163,6 +171,7 @@ export async function startPracticeSession(payload: {
           createdAt: data.first_turn.created_at,
           expiresAt: data.first_turn.expires_at,
           evaluareVine: data.first_turn.evaluare_vine === true,
+          ...cuVoce(data.first_turn.voce),
         }
       : null,
   };
@@ -192,6 +201,7 @@ export async function submitPracticeTurn(
       createdAt: data.participant_turn.created_at,
       expiresAt: data.participant_turn.expires_at,
       evaluareVine: data.participant_turn.evaluare_vine === true,
+      ...cuVoce(data.participant_turn.voce),
     },
     actorTurn: data.actor_turn
       ? {
@@ -203,6 +213,7 @@ export async function submitPracticeTurn(
           createdAt: data.actor_turn.created_at,
           expiresAt: data.actor_turn.expires_at,
           evaluareVine: data.actor_turn.evaluare_vine === true,
+          ...cuVoce(data.actor_turn.voce),
         }
       : null,
     sessionState: data.session_state,
@@ -233,6 +244,7 @@ function mapSessionDetail(data: {
     created_at: string;
     expires_at: string;
     evaluare_vine?: boolean;
+    voce?: string[];
   }[];
 }): PracticeSessionDetail {
   return {
@@ -259,6 +271,7 @@ function mapSessionDetail(data: {
       createdAt: t.created_at,
       expiresAt: t.expires_at,
       evaluareVine: t.evaluare_vine === true,
+      ...cuVoce(t.voce),
     })),
   };
 }
@@ -1236,4 +1249,12 @@ export async function sendTrainingInvitations(
     emailQueued: r.email_queued,
     error: r.error,
   }));
+}
+
+/** Plicul 278-A: dacă vocea e aprinsă pe server (🎧 apare numai atunci). */
+export async function getVoceStare(): Promise<boolean> {
+  const res = await apiFetch(`${getApiBaseUrl()}/practice/voce`);
+  if (!res.ok) throw new Error("voce");
+  const data = (await res.json()) as { activa?: boolean };
+  return data.activa === true;
 }

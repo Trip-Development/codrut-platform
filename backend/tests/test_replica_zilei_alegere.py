@@ -105,7 +105,7 @@ async def test_b_doua_citiri_in_aceeasi_zi_dau_aceeasi_situatie() -> None:
         )
         assert trei["situatie"] == unu["situatie"]
         assert trei["azi"]["situatie_id"] == unu["situatie"]["id"]
-        assert set(trei["azi"]) == {"situatie_id", "replica", "raspuns", "nota", "trimisa_la"}
+        assert set(trei["azi"]) == {"id", "situatie_id", "replica", "raspuns", "nota", "trimisa_la"}
 
 
 @pytest.mark.asyncio

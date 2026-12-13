@@ -135,9 +135,31 @@ describe("middleware", () => {
     );
   });
 
+  it("allows a service worker only from our own origin (plicul 252)", () => {
+    const policy = middleware(requestFor("/login")).headers.get("content-security-policy") ?? "";
+
+    expect(policy).toContain("worker-src 'self';");
+    expect(policy).toContain("connect-src 'self' ws: wss:;");
+    expect(policy.split("worker-src").length - 1).toBe(1);
+  });
+
   it("allows the microphone on our own pages and nothing else", () => {
     const policy = middleware(requestFor("/login")).headers.get("permissions-policy");
 
     expect(policy).toBe("camera=(), microphone=(self), geolocation=(), payment=()");
+  });
+
+  it("serves the app manifest without a session but sends the home-screen start page to login", () => {
+    const manifest = middleware(requestFor("/manifest.webmanifest"));
+
+    expect(manifest.status).toBe(200);
+    expect(manifest.headers.get("location")).toBeNull();
+    expect(manifest.headers.get("content-security-policy")).toContain("default-src 'self'");
+    expect(manifest.headers.get("x-content-type-options")).toBe("nosniff");
+
+    const start = middleware(requestFor("/participant"));
+
+    expect(start.status).toBe(307);
+    expect(start.headers.get("location")).toContain("/login");
   });
 });

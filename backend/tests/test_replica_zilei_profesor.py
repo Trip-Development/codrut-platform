@@ -79,7 +79,7 @@ class ProfesorFals:
 
 
 def setari(**schimbari) -> Settings:
-    baza = Settings(generation_provider="local")
+    baza = Settings(generation_provider="local", replica_zilei_raspuns_in_fundal=False)
     return baza.model_copy(update=schimbari) if schimbari else baza
 
 
@@ -163,6 +163,7 @@ async def test_profesorul_e_chemat_o_data_cu_instructiunea_de_azi_si_fara_nume()
     from codrut.modules.practice import replica_zilei as rz
     from codrut.modules.practice.alias import codul_omului
     from codrut.modules.practice.prompts import (
+        cu_esti_ai_la_replica_zilei,
         cu_incheierea_replicii_zilei,
         get_prompts_pe_meserii,
     )
@@ -184,7 +185,8 @@ async def test_profesorul_e_chemat_o_data_cu_instructiunea_de_azi_si_fara_nume()
             name=cod, history_length=rz.PAS_DE_JOC, memories=None,
             biblioteca_path=settings.biblioteca_path, profil_rol=None,
         )
-        assert cerere.system_instruction == cu_incheierea_replicii_zilei(asteptata)
+        assert cerere.system_instruction == cu_esti_ai_la_replica_zilei(  # plicul 270
+            cu_incheierea_replicii_zilei(asteptata))
         assert cerere.purpose == GenerationPurpose.evaluator
         assert cerere.max_output_tokens == settings.vertex_max_output_tokens_evaluator
         assert cerere.temperature == 0.2

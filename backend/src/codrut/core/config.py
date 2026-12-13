@@ -73,6 +73,11 @@ class Settings(BaseSettings):
     outbox_backlog_max_pending: int = Field(default=5000, ge=1, le=1_000_000)
     outbox_backlog_max_age_seconds: int = Field(default=1800, ge=60, le=86_400)
     public_app_url: str = "http://localhost:3000"
+    # Notificarea zilnică a replicii zilei (plicul 252): cheile VAPID numai pe probă; fără cheia
+    # publică rutele spun `disponibila: false`, fără ambele worker-ul nu trimite nimic.
+    push_vapid_public_key: str | None = None
+    push_vapid_private_key: SecretStr | None = None
+    push_vapid_subject: str | None = None
     campaign_asset_dir: str = "var/campaign-assets"
     campaign_asset_public_path: str = "/api/campaign-assets"
     campaign_asset_max_bytes: int = 5 * 1024 * 1024
@@ -102,6 +107,17 @@ class Settings(BaseSettings):
     vertex_project_id: str = "codrut-cody"
     vertex_region: str = "europe-west4"
     vertex_credentials_path: str = "/etc/codrut/cody-vertex.json"
+    # Plicul 278: conversația cu voce (Google Text-to-Speech, Chirp 3 HD, adresa UE). Aceleași
+    # chei ca la Vertex. OPRITĂ implicit; pe probă o aprinde compose.test.yaml, pe live nu.
+    tts_enabled: bool = False
+    tts_endpoint: str = "https://eu-texttospeech.googleapis.com"
+    tts_timeout_seconds: float = Field(default=10.0, ge=1, le=30)
+    tts_max_litere: int = Field(default=3000, ge=100, le=4500)  # o cerere: cel mult 5.000 de octeți
+    tts_litere_pe_om_pe_zi: int = Field(default=5000, ge=0)
+    tts_litere_pe_zi_total: int = Field(default=30000, ge=0)
+    tts_cache_dir: str = "/app/var/tts-cache"
+    tts_cache_ore: int = Field(default=24, ge=1, le=168)
+    tts_cache_max_mb: int = Field(default=200, ge=10, le=2000)
     # MODELUL SI PRETURILE MERG IMPREUNA. Cine schimba modelul schimba si cele patru preturi
     # de mai jos, si trece prin SPEC-CODY/UNELTE/LISTA-LA-SCHIMBAREA-MODELULUI.md, toate punctele.
     # Plicul 101: la comutarea din 19 septembrie preturile au ramas ale modelului vechi, iar
@@ -156,6 +172,10 @@ class Settings(BaseSettings):
     # neschimbat (întoarcere fără cod).
     practice_nota_in_fundal: bool = True
 
+    # plicul 267 — la «o replică pe zi» răspunsul vine din fundal, fără anulare la 15 s;
+    # false = drumul de dinainte, neschimbat (întoarcere fără cod). Exersarea nu-l citește.
+    replica_zilei_raspuns_in_fundal: bool = True
+
     # Tabelul de preturi PE MODEL — plicul 120.
     #
     # Pana azi exista o singura pereche de patru preturi. Cu doua modele in aceeasi replica
@@ -179,6 +199,22 @@ class Settings(BaseSettings):
     # se dă tot prin `prices_by_model` (mai sus); fără preț, motorul nu pornește.
     claude_vertex_model: str = ""
     claude_vertex_region: str = ""
+    # Rezerva Claude direct de la Anthropic și cursa — plicul 276 ([modele-strategie], Andrei,
+    # 6 dec). Cursa e OPRITĂ implicit; pe live nu se poate aprinde (compose.prod.yaml nu are
+    # rândurile). Modelul fără valoare implicită, dinadins (ca la 234).
+    motor2_cursa_enabled: bool = False
+    motor2_cursa_prag_actor_s: float = Field(default=5.0, ge=1.0, le=60.0)
+    motor2_cursa_prag_profesor_s: float = Field(default=8.0, ge=1.0, le=60.0)
+    motor2_cursa_si_json: bool = True
+    # Scopurile la care pornește rezerva (276-C poate scoate unul fără cod nou).
+    motor2_cursa_scopuri: str = "actor,evaluator,summary,coach"
+    anthropic_model: str = ""
+    anthropic_api_key_path: str = "/run/codrut-anthropic/cheie"
+    anthropic_inference_geo: str = "global"
+    anthropic_effort_actor: str = "low"
+    anthropic_effort_evaluator: str = "medium"
+    anthropic_timeout_seconds: int = Field(default=30, ge=5, le=120)
+    anthropic_prices: str = ""
     biblioteca_path: str = Field(
         default="/opt/codrut-platform/BIBLIOTECA",
         validation_alias=AliasChoices("BIBLIOTECA_PATH", "biblioteca_path"),

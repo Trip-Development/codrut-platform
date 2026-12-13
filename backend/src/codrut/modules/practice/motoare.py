@@ -37,7 +37,7 @@ from codrut.core.errors import DomainError
 
 logger = logging.getLogger("codrut.model")
 
-MOTOARE_CUNOSCUTE = ("vertex", "claude_vertex")
+MOTOARE_CUNOSCUTE = ("vertex", "claude_vertex", "anthropic")
 
 _CODURI_CARE_COMUTA = ("vertex_rate_limited", "vertex_network_error")
 
@@ -62,10 +62,17 @@ def _claude_vertex(settings: Settings, credentials: Any, client: Any) -> _Motor:
     return motor_claude_vertex.construieste(settings, credentials, client)
 
 
+def _anthropic(settings: Settings, credentials: Any, client: Any) -> _Motor:
+    from codrut.modules.practice import motor_anthropic
+
+    return motor_anthropic.construieste(settings, credentials, client, reincercari=True)
+
+
 # nume → constructor(settings, credentials, client).
 CONSTRUCTORI: dict[str, Callable[[Settings, Any, Any], _Motor]] = {
     "vertex": _vertex,
     "claude_vertex": _claude_vertex,  # plicul 234
+    "anthropic": _anthropic,  # plicul 276
 }
 
 

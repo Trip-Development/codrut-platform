@@ -9,6 +9,10 @@ Plicul 249 a schimbat NUMAI amprentele ieșirilor care conțin `actor.md` (90 di
 cereri de actor pe serviciu; `.audit/cody-plic249/raw/A0-amprente.txt`): propoziția aprobată de
 Andrei [esti-ai-fara-glume], la finalul lui `actor.md`.
 
+Plicul 277 a schimbat NUMAI amprentele ieșirilor care conțin `actor.md` sau numele personajului
+(99 din 219 și cererile de actor pe serviciu; `.audit/cody-plic277/raw/A1-amprente.txt`):
+paragraful aprobat de Andrei [277-text-nume] și lista lui de prenume.
+
 Pe serviciu: o sesiune pornită fără `pe_obiectiv` (salut → „Da, hai.” → 2 replici, pe ambele
 drumuri) nu trimite nimic din textele obiectivului, iar competența țintă (plicul 165) se
 calculează ca azi.
@@ -104,65 +108,65 @@ def _cazurile(**extra) -> list[tuple[str, str]]:
 # --- A0, baza 9d3ea9c (lipite din raw/A0-amprente-azi.txt) ---
 AMPRENTE: dict[str, str] = {
     "sys|roleplay|0|fara|gol":
-        "1c8501b47a5347931bfd182d47d2f90282a419ec8d02feb07ad66888991fece6",
+        "ef3a6711e70b9fa592eebb4e27b2e27e48d422802fed5f0e1e096d67e185d46b",
     "sys|roleplay|0|fara|conduce":
-        "1c8501b47a5347931bfd182d47d2f90282a419ec8d02feb07ad66888991fece6",
+        "ef3a6711e70b9fa592eebb4e27b2e27e48d422802fed5f0e1e096d67e185d46b",
     "sys|roleplay|0|fara|nu_conduce":
-        "1c8501b47a5347931bfd182d47d2f90282a419ec8d02feb07ad66888991fece6",
+        "ef3a6711e70b9fa592eebb4e27b2e27e48d422802fed5f0e1e096d67e185d46b",
     "sys|roleplay|0|cu|gol":
-        "2662a99a809b1b12d62409f9db3e035a9a8f1695beec37cbed7ed6190825d0e4",
+        "e95b25c7e7d6ecd9e488877376d340533414594d8a5ddcd7ea5c43b2b4008e82",
     "sys|roleplay|0|cu|conduce":
-        "2662a99a809b1b12d62409f9db3e035a9a8f1695beec37cbed7ed6190825d0e4",
+        "e95b25c7e7d6ecd9e488877376d340533414594d8a5ddcd7ea5c43b2b4008e82",
     "sys|roleplay|0|cu|nu_conduce":
-        "2662a99a809b1b12d62409f9db3e035a9a8f1695beec37cbed7ed6190825d0e4",
+        "e95b25c7e7d6ecd9e488877376d340533414594d8a5ddcd7ea5c43b2b4008e82",
     "sys|roleplay|1|fara|gol":
-        "1c8501b47a5347931bfd182d47d2f90282a419ec8d02feb07ad66888991fece6",
+        "ef3a6711e70b9fa592eebb4e27b2e27e48d422802fed5f0e1e096d67e185d46b",
     "sys|roleplay|1|fara|conduce":
-        "1c8501b47a5347931bfd182d47d2f90282a419ec8d02feb07ad66888991fece6",
+        "ef3a6711e70b9fa592eebb4e27b2e27e48d422802fed5f0e1e096d67e185d46b",
     "sys|roleplay|1|fara|nu_conduce":
-        "1c8501b47a5347931bfd182d47d2f90282a419ec8d02feb07ad66888991fece6",
+        "ef3a6711e70b9fa592eebb4e27b2e27e48d422802fed5f0e1e096d67e185d46b",
     "sys|roleplay|1|cu|gol":
-        "2662a99a809b1b12d62409f9db3e035a9a8f1695beec37cbed7ed6190825d0e4",
+        "e95b25c7e7d6ecd9e488877376d340533414594d8a5ddcd7ea5c43b2b4008e82",
     "sys|roleplay|1|cu|conduce":
-        "2662a99a809b1b12d62409f9db3e035a9a8f1695beec37cbed7ed6190825d0e4",
+        "e95b25c7e7d6ecd9e488877376d340533414594d8a5ddcd7ea5c43b2b4008e82",
     "sys|roleplay|1|cu|nu_conduce":
-        "2662a99a809b1b12d62409f9db3e035a9a8f1695beec37cbed7ed6190825d0e4",
+        "e95b25c7e7d6ecd9e488877376d340533414594d8a5ddcd7ea5c43b2b4008e82",
     "sys|roleplay|2|fara|gol":
-        "31aecf2a2748de9dabde3dbc83e1b3632312b71c8c18ac094acdd4baf017c9a7",
+        "30bbc4bcf4cc87e80cbad1642d9b46bbdd873585ca58f2ef45558abb76bca309",
     "sys|roleplay|2|fara|conduce":
-        "f1b61fbc69a6616751c7edf650f0c8eeb29d8c40bf1da51c612f753a45ff5aa0",
+        "bbaa11b6b6add04cb4f576d10e8af26633ae6c6ec9326d270526609d4bc5827d",
     "sys|roleplay|2|fara|nu_conduce":
-        "f832ef2e85bbab1074f7425d6d502628deb787f82bd59bcb6c8887b3304c2a9d",
+        "c4fb002c172e453f8b0095c3e9b675d3169b4a409b725cc50ea7db95fc728999",
     "sys|roleplay|2|cu|gol":
-        "29dfc8e3b5de1959f6ca20e67d5806769cbe7788ec1e8ada7adca9fb4a65b158",
+        "4e448e76c4399d9ab8c7356647613c6947b84444b95ce8f2aed4d64e95dc0786",
     "sys|roleplay|2|cu|conduce":
-        "af7b7c4158af516f9844d64dc1111f56aac53c066264dbb268ddf15e2018acb7",
+        "6e47e83fdb29539a5a79f8051a0d70119cae2392606638a77a594dbb3a94e7e0",
     "sys|roleplay|2|cu|nu_conduce":
-        "3d7a4ab0f16af2243d9beccca9e7aaf1311890ac43b5c70bbf933d56cdff2027",
+        "5711384502f3d836fa5e830aaedea0ac053efd97ca862c9daf49339c6b2e31db",
     "sys|roleplay|3|fara|gol":
-        "eed719b43b7a5c412ba2ab353f145e18e7f98312d250b7b941fa971d75d63104",
+        "00b458080f37e2933a6a9e886ab61bb40ffba0ffba56e6bfffc13b6e1559c50b",
     "sys|roleplay|3|fara|conduce":
-        "eed719b43b7a5c412ba2ab353f145e18e7f98312d250b7b941fa971d75d63104",
+        "00b458080f37e2933a6a9e886ab61bb40ffba0ffba56e6bfffc13b6e1559c50b",
     "sys|roleplay|3|fara|nu_conduce":
-        "eed719b43b7a5c412ba2ab353f145e18e7f98312d250b7b941fa971d75d63104",
+        "00b458080f37e2933a6a9e886ab61bb40ffba0ffba56e6bfffc13b6e1559c50b",
     "sys|roleplay|3|cu|gol":
-        "eed719b43b7a5c412ba2ab353f145e18e7f98312d250b7b941fa971d75d63104",
+        "00b458080f37e2933a6a9e886ab61bb40ffba0ffba56e6bfffc13b6e1559c50b",
     "sys|roleplay|3|cu|conduce":
-        "eed719b43b7a5c412ba2ab353f145e18e7f98312d250b7b941fa971d75d63104",
+        "00b458080f37e2933a6a9e886ab61bb40ffba0ffba56e6bfffc13b6e1559c50b",
     "sys|roleplay|3|cu|nu_conduce":
-        "eed719b43b7a5c412ba2ab353f145e18e7f98312d250b7b941fa971d75d63104",
+        "00b458080f37e2933a6a9e886ab61bb40ffba0ffba56e6bfffc13b6e1559c50b",
     "sys|roleplay|4|fara|gol":
-        "eed719b43b7a5c412ba2ab353f145e18e7f98312d250b7b941fa971d75d63104",
+        "00b458080f37e2933a6a9e886ab61bb40ffba0ffba56e6bfffc13b6e1559c50b",
     "sys|roleplay|4|fara|conduce":
-        "eed719b43b7a5c412ba2ab353f145e18e7f98312d250b7b941fa971d75d63104",
+        "00b458080f37e2933a6a9e886ab61bb40ffba0ffba56e6bfffc13b6e1559c50b",
     "sys|roleplay|4|fara|nu_conduce":
-        "eed719b43b7a5c412ba2ab353f145e18e7f98312d250b7b941fa971d75d63104",
+        "00b458080f37e2933a6a9e886ab61bb40ffba0ffba56e6bfffc13b6e1559c50b",
     "sys|roleplay|4|cu|gol":
-        "eed719b43b7a5c412ba2ab353f145e18e7f98312d250b7b941fa971d75d63104",
+        "00b458080f37e2933a6a9e886ab61bb40ffba0ffba56e6bfffc13b6e1559c50b",
     "sys|roleplay|4|cu|conduce":
-        "eed719b43b7a5c412ba2ab353f145e18e7f98312d250b7b941fa971d75d63104",
+        "00b458080f37e2933a6a9e886ab61bb40ffba0ffba56e6bfffc13b6e1559c50b",
     "sys|roleplay|4|cu|nu_conduce":
-        "eed719b43b7a5c412ba2ab353f145e18e7f98312d250b7b941fa971d75d63104",
+        "00b458080f37e2933a6a9e886ab61bb40ffba0ffba56e6bfffc13b6e1559c50b",
     "sys|knowledge|0|fara|gol":
         "e2a6e10b9915e1287c7682220c15d805fb433aa54c1ffcb2d7317f8847163b55",
     "sys|knowledge|0|fara|conduce":
@@ -284,263 +288,263 @@ AMPRENTE: dict[str, str] = {
     "sys|coaching|4|cu|nu_conduce":
         "9df266d4d0148f2d22055a3ccf5e6a51874357fe19b01f32c7ee1e5a9f6026c1",
     "actor|0|fara|fara|gol":
-        "2f2e6d6e341e75eb3bee1f5dd4430fb8ffcfecd7e927239deb03413edb79e12a",
+        "be57609e30e51b5ea3ecc96241b027b63297005c47f49bb4ec25272942e68dd0",
     "profesor|0|fara|fara|gol":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|0|fara|fara|conduce":
-        "2f2e6d6e341e75eb3bee1f5dd4430fb8ffcfecd7e927239deb03413edb79e12a",
+        "be57609e30e51b5ea3ecc96241b027b63297005c47f49bb4ec25272942e68dd0",
     "profesor|0|fara|fara|conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|0|fara|fara|nu_conduce":
-        "2f2e6d6e341e75eb3bee1f5dd4430fb8ffcfecd7e927239deb03413edb79e12a",
+        "be57609e30e51b5ea3ecc96241b027b63297005c47f49bb4ec25272942e68dd0",
     "profesor|0|fara|fara|nu_conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|0|fara|ascultare|gol":
-        "2f2e6d6e341e75eb3bee1f5dd4430fb8ffcfecd7e927239deb03413edb79e12a",
+        "be57609e30e51b5ea3ecc96241b027b63297005c47f49bb4ec25272942e68dd0",
     "profesor|0|fara|ascultare|gol":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|0|fara|ascultare|conduce":
-        "2f2e6d6e341e75eb3bee1f5dd4430fb8ffcfecd7e927239deb03413edb79e12a",
+        "be57609e30e51b5ea3ecc96241b027b63297005c47f49bb4ec25272942e68dd0",
     "profesor|0|fara|ascultare|conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|0|fara|ascultare|nu_conduce":
-        "2f2e6d6e341e75eb3bee1f5dd4430fb8ffcfecd7e927239deb03413edb79e12a",
+        "be57609e30e51b5ea3ecc96241b027b63297005c47f49bb4ec25272942e68dd0",
     "profesor|0|fara|ascultare|nu_conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|0|cu|fara|gol":
-        "b4f962baf65c6a22e69573781d9ef9abeba08709375d39bc87a10502ff1ebb82",
+        "d590046faa064baaf06ec36282bc56b4fa7defd8472430bff4c53921b36f8fa6",
     "profesor|0|cu|fara|gol":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|0|cu|fara|conduce":
-        "b4f962baf65c6a22e69573781d9ef9abeba08709375d39bc87a10502ff1ebb82",
+        "d590046faa064baaf06ec36282bc56b4fa7defd8472430bff4c53921b36f8fa6",
     "profesor|0|cu|fara|conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|0|cu|fara|nu_conduce":
-        "b4f962baf65c6a22e69573781d9ef9abeba08709375d39bc87a10502ff1ebb82",
+        "d590046faa064baaf06ec36282bc56b4fa7defd8472430bff4c53921b36f8fa6",
     "profesor|0|cu|fara|nu_conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|0|cu|ascultare|gol":
-        "b4f962baf65c6a22e69573781d9ef9abeba08709375d39bc87a10502ff1ebb82",
+        "d590046faa064baaf06ec36282bc56b4fa7defd8472430bff4c53921b36f8fa6",
     "profesor|0|cu|ascultare|gol":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|0|cu|ascultare|conduce":
-        "b4f962baf65c6a22e69573781d9ef9abeba08709375d39bc87a10502ff1ebb82",
+        "d590046faa064baaf06ec36282bc56b4fa7defd8472430bff4c53921b36f8fa6",
     "profesor|0|cu|ascultare|conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|0|cu|ascultare|nu_conduce":
-        "b4f962baf65c6a22e69573781d9ef9abeba08709375d39bc87a10502ff1ebb82",
+        "d590046faa064baaf06ec36282bc56b4fa7defd8472430bff4c53921b36f8fa6",
     "profesor|0|cu|ascultare|nu_conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|1|fara|fara|gol":
-        "2f2e6d6e341e75eb3bee1f5dd4430fb8ffcfecd7e927239deb03413edb79e12a",
+        "be57609e30e51b5ea3ecc96241b027b63297005c47f49bb4ec25272942e68dd0",
     "profesor|1|fara|fara|gol":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|1|fara|fara|conduce":
-        "2f2e6d6e341e75eb3bee1f5dd4430fb8ffcfecd7e927239deb03413edb79e12a",
+        "be57609e30e51b5ea3ecc96241b027b63297005c47f49bb4ec25272942e68dd0",
     "profesor|1|fara|fara|conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|1|fara|fara|nu_conduce":
-        "2f2e6d6e341e75eb3bee1f5dd4430fb8ffcfecd7e927239deb03413edb79e12a",
+        "be57609e30e51b5ea3ecc96241b027b63297005c47f49bb4ec25272942e68dd0",
     "profesor|1|fara|fara|nu_conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|1|fara|ascultare|gol":
-        "2f2e6d6e341e75eb3bee1f5dd4430fb8ffcfecd7e927239deb03413edb79e12a",
+        "be57609e30e51b5ea3ecc96241b027b63297005c47f49bb4ec25272942e68dd0",
     "profesor|1|fara|ascultare|gol":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|1|fara|ascultare|conduce":
-        "2f2e6d6e341e75eb3bee1f5dd4430fb8ffcfecd7e927239deb03413edb79e12a",
+        "be57609e30e51b5ea3ecc96241b027b63297005c47f49bb4ec25272942e68dd0",
     "profesor|1|fara|ascultare|conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|1|fara|ascultare|nu_conduce":
-        "2f2e6d6e341e75eb3bee1f5dd4430fb8ffcfecd7e927239deb03413edb79e12a",
+        "be57609e30e51b5ea3ecc96241b027b63297005c47f49bb4ec25272942e68dd0",
     "profesor|1|fara|ascultare|nu_conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|1|cu|fara|gol":
-        "b4f962baf65c6a22e69573781d9ef9abeba08709375d39bc87a10502ff1ebb82",
+        "d590046faa064baaf06ec36282bc56b4fa7defd8472430bff4c53921b36f8fa6",
     "profesor|1|cu|fara|gol":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|1|cu|fara|conduce":
-        "b4f962baf65c6a22e69573781d9ef9abeba08709375d39bc87a10502ff1ebb82",
+        "d590046faa064baaf06ec36282bc56b4fa7defd8472430bff4c53921b36f8fa6",
     "profesor|1|cu|fara|conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|1|cu|fara|nu_conduce":
-        "b4f962baf65c6a22e69573781d9ef9abeba08709375d39bc87a10502ff1ebb82",
+        "d590046faa064baaf06ec36282bc56b4fa7defd8472430bff4c53921b36f8fa6",
     "profesor|1|cu|fara|nu_conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|1|cu|ascultare|gol":
-        "b4f962baf65c6a22e69573781d9ef9abeba08709375d39bc87a10502ff1ebb82",
+        "d590046faa064baaf06ec36282bc56b4fa7defd8472430bff4c53921b36f8fa6",
     "profesor|1|cu|ascultare|gol":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|1|cu|ascultare|conduce":
-        "b4f962baf65c6a22e69573781d9ef9abeba08709375d39bc87a10502ff1ebb82",
+        "d590046faa064baaf06ec36282bc56b4fa7defd8472430bff4c53921b36f8fa6",
     "profesor|1|cu|ascultare|conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|1|cu|ascultare|nu_conduce":
-        "b4f962baf65c6a22e69573781d9ef9abeba08709375d39bc87a10502ff1ebb82",
+        "d590046faa064baaf06ec36282bc56b4fa7defd8472430bff4c53921b36f8fa6",
     "profesor|1|cu|ascultare|nu_conduce":
         "3d36203e6d7261c7e0333d8e369bddd0b5105efc03881c81642d38afd00d5481",
     "actor|2|fara|fara|gol":
-        "49dc4bc010bc27b8134815ed9cbf24ca231e6bda5d5623da459a32db8f721927",
+        "ba9f9c7a666e4a2e13a4ea4921471c44adfc324d5fa155167a1ce05c56927c18",
     "profesor|2|fara|fara|gol":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|2|fara|fara|conduce":
-        "cc528aed982ae98768f18a5c0c081e62d68d690956c25701010fdc354741ceba",
+        "0a09a4bdf6912f7d088fb2649db351f770cb62a34fd8bc1c0c73a635c224ee02",
     "profesor|2|fara|fara|conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|2|fara|fara|nu_conduce":
-        "3ec5840227117f81e6ac6f5eb48555e7daed9e7cdf25e1bc40b2604d9e90baad",
+        "29a0ce85eff4be2ec6cdc7bd781f67ee6caa7f64e70921cce0b80eadae8f3302",
     "profesor|2|fara|fara|nu_conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|2|fara|ascultare|gol":
-        "57baf98bf7d9ebf0acf93784ba4f61b5d886206ba8d0a614c1c099e5a3fa7a94",
+        "a4acafbb506a8919881a89f98f1694d57ea76f63efc30b9759f9aacc96aa652b",
     "profesor|2|fara|ascultare|gol":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|2|fara|ascultare|conduce":
-        "7cde213522c394e9e7f76e82a5f73509d653b33fbc4e5e72c7a13fe33c5ff7ad",
+        "85bba0c1633ba1f92ff152c661d4fa297ffac953a78ed60ee2cb3cd7cd29d630",
     "profesor|2|fara|ascultare|conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|2|fara|ascultare|nu_conduce":
-        "e1838015a0f1e3ffbaa4af0a420554af84918a546d2087372654d064ac099925",
+        "15d37fc3334c87d075618e22e6dcd4586ee9979eb2808e0a510e28bd8b28aaec",
     "profesor|2|fara|ascultare|nu_conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|2|cu|fara|gol":
-        "1e580d554cb06c6629c1d294b8120fcad7c1e645caa641a1172aa4012091253f",
+        "8df0e93e788e1fcd07a860f718ed1739839485499d1081ea8a37ba0857327f45",
     "profesor|2|cu|fara|gol":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|2|cu|fara|conduce":
-        "498b15bda32bb66e225ae89f90504aae17900778669e8ef7136f155306d86f5d",
+        "e78924bf7fd4723007faf7a22d5e982f3621391f66d31274b4331bdabf6abb5a",
     "profesor|2|cu|fara|conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|2|cu|fara|nu_conduce":
-        "347c0f9730f8ec59d9be49fb5ff3270d6c80a7f373fe01074d89de9fc346f290",
+        "db2d8d41830186599c80266166ccbc6748cba953daf84267b71974f7ead33cfa",
     "profesor|2|cu|fara|nu_conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|2|cu|ascultare|gol":
-        "33f2050d31e158be0e37daa9720d9df6c080aa8f5a17a2d20628292c392bf9aa",
+        "3723a85fb8345e8c080649cc0c574dfc471c5e13345ec43c64620da6c15be510",
     "profesor|2|cu|ascultare|gol":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|2|cu|ascultare|conduce":
-        "cd1fad363153ee996ddd6660088ae8bca7f1c10bead1c6e27c844506d87726bc",
+        "60bc206e7c94b6572369d9801c3d67c75a9e2e5f7815d500edb593b316eca22c",
     "profesor|2|cu|ascultare|conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|2|cu|ascultare|nu_conduce":
-        "e29a44498b1356b78c742fb335d10c8e49ec5640d2d7b7b549b0c4f8d8596c87",
+        "983b441b6ab1a27459b5309c8eccabc4547ec769fab19c52e1f610b54fdd4d24",
     "profesor|2|cu|ascultare|nu_conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|3|fara|fara|gol":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|3|fara|fara|gol":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|3|fara|fara|conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|3|fara|fara|conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|3|fara|fara|nu_conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|3|fara|fara|nu_conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|3|fara|ascultare|gol":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|3|fara|ascultare|gol":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|3|fara|ascultare|conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|3|fara|ascultare|conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|3|fara|ascultare|nu_conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|3|fara|ascultare|nu_conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|3|cu|fara|gol":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|3|cu|fara|gol":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|3|cu|fara|conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|3|cu|fara|conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|3|cu|fara|nu_conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|3|cu|fara|nu_conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|3|cu|ascultare|gol":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|3|cu|ascultare|gol":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|3|cu|ascultare|conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|3|cu|ascultare|conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|3|cu|ascultare|nu_conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|3|cu|ascultare|nu_conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|4|fara|fara|gol":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|4|fara|fara|gol":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|4|fara|fara|conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|4|fara|fara|conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|4|fara|fara|nu_conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|4|fara|fara|nu_conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|4|fara|ascultare|gol":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|4|fara|ascultare|gol":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|4|fara|ascultare|conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|4|fara|ascultare|conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|4|fara|ascultare|nu_conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|4|fara|ascultare|nu_conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|4|cu|fara|gol":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|4|cu|fara|gol":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|4|cu|fara|conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|4|cu|fara|conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|4|cu|fara|nu_conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|4|cu|fara|nu_conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|4|cu|ascultare|gol":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|4|cu|ascultare|gol":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|4|cu|ascultare|conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|4|cu|ascultare|conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "actor|4|cu|ascultare|nu_conduce":
-        "181d4f313cf016b3c2e1b7b03f0dc4693154c42f8058ba1cad8fbd4267869941",
+        "82a2f5f7a2efae921819ba79b422e9c90e5e8f26510b2ee7dea41a046c1a60e7",
     "profesor|4|cu|ascultare|nu_conduce":
         "77eccd0a98208e27151008cfa3f4740817e85b8293abd3ce63925187f011fc62",
     "distributie|gol":
-        "a1cbff92b883224d75b7d144059f04ff6695dab879897942159629899e610166",
+        "abab579a0721298009ffedd146b8ee5e29b8429bd57afd0423933bc14fa87ea2",
     "setup|gol|fara":
-        "51a5b11daa0cbe4ba2d2674e3933ffc316d19abeb8998c27209d5c4871ef2897",
+        "2a28782dff14814bbc353430d77ccd8f78e43412f2551df7961d40380ad18a34",
     "setup|gol|ascultare":
-        "0816cc24bbd21c630c0c02844450c583a182659f5daf3d503c99bd10f9912240",
+        "855c06453555f529addaf10c4b3a98ddd40daf39720d027521ae4ef5c5b7a26e",
     "distributie|conduce":
-        "2cfe79d8e892048389d3deb68ec8014339ccc3762c3cfdc25f6f93a03904ad0e",
+        "9eab7ad170d61f3a88243541b1b76919bcb572e70f4de332416e8eaf0d3189b1",
     "setup|conduce|fara":
-        "f8d0ecd809086fa7f43892413ab13dcaee0921e5d303b3cf83692d16479e32e5",
+        "a85e483d4ff4b0211cb06830493f01a2712d5f07a8d1b514b0c43c2bfcbfcd8b",
     "setup|conduce|ascultare":
-        "704556a95eba91f310381157f4854f7644896ae7f4590efbfe8c49a39f566fc8",
+        "c985113c1709cf86f1ec878eba3d30f55dd72b9a65c8a4979aaafa26b03441a0",
     "distributie|nu_conduce":
-        "2c29fe8558c2296f3d9cf95c3c618549f85106a96c6e85f4ed87ff60ad32bf26",
+        "81a4f2b307e186268b623538194cd9e412346df9ae7f360dc7f423df2cf7e00b",
     "setup|nu_conduce|fara":
-        "9f7e177026d2704a169d6a6a7942f1018051355ba6b12dd34447aa58a7bc9a6b",
+        "fea815a343d10088370f98209196fa010a5ccec0d0f4bfab2f6a82b065857b0c",
     "setup|nu_conduce|ascultare":
-        "d6b569c350582416cdfc154f0ec4868ea69589abd3092b041acaacc11b3eb72d",
+        "e8af1d269c405cc1f6f8d55274b0170ab90562cc98fac37f9304b236904f1dc8",
 }
 
 
@@ -565,18 +569,18 @@ def test_cu_obiectiv_none_instructiunile_sunt_cele_de_azi() -> None:
 # dau aceleași amprente (măsurat la A0).
 AMPRENTE_SERVICIU: dict[bool, list[str]] = {
     True: [
-        "a3bc6ab125a5ad854a6885df332549cc6e92b5cbbca1194160fb8222591d7c27",
-        "f51455f2a7348de1335332f6f69e1ba4d4b57a2862b8c2c8ab547529e28596ff",
-        "d9ed3c265f5015f3b2d1fd10a01ba5dedf09dae102cc5edb3eda7793d8030cce",
+        "c890f18dea070bf7689aebd3be1b6f867933df10910150d810661b0f72c0f636",
+        "f5822da0eef1fd06a95df07ed0f7183ce7b98d58ffc767dbbfa9c55232904d1c",
+        "9fbb5ccd530220131e6d6993c0245b5f9403496aa22a4483f54040e609b5b19f",
         "a1467ea2c6c4d40bb9beb6220aae8251cd6bafee830cdc2f5a8152c96a456d80",
-        "d9ed3c265f5015f3b2d1fd10a01ba5dedf09dae102cc5edb3eda7793d8030cce",
+        "9fbb5ccd530220131e6d6993c0245b5f9403496aa22a4483f54040e609b5b19f",
         "a1467ea2c6c4d40bb9beb6220aae8251cd6bafee830cdc2f5a8152c96a456d80",
     ],
     False: [
-        "a3bc6ab125a5ad854a6885df332549cc6e92b5cbbca1194160fb8222591d7c27",
-        "1e277b58d65dbd42e122801fa08a2588bada31328d131e3e9cc0aac8215974a9",
-        "e9434d2ad0859b372b6be51baf0c1c35aece9dcc36773b43dd9d72fa1d250bf1",
-        "e9434d2ad0859b372b6be51baf0c1c35aece9dcc36773b43dd9d72fa1d250bf1",
+        "c890f18dea070bf7689aebd3be1b6f867933df10910150d810661b0f72c0f636",
+        "79e2ae1bf430444546fd9117afc5122b5a1217ce21d5d1c9d353f6c0952fa629",
+        "5d7cece6a33f42eaab14a4c2b4b70605dad91fdffe82498d7c0abcf3a93e09f7",
+        "5d7cece6a33f42eaab14a4c2b4b70605dad91fdffe82498d7c0abcf3a93e09f7",
     ],
 }
 

@@ -232,3 +232,105 @@ describe("useVoiceToText — microfonul doar scrie (plicul 176)", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 });
+
+describe("useVoiceToText — renunta (plicul 278-B)", () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    transcribeAudio.mockReset();
+    transcribeAudio.mockResolvedValue({ text: "Vreau raportul vineri.", estimated_usd: 0 });
+    pregatesteBrowserul();
+  });
+
+  it("m1 · pornit, apoi renunta: nicio transcriere, niciun apel invers, microfonul oprit", async () => {
+    const onTranscript = vi.fn();
+    const onError = vi.fn();
+    const { result } = renderHook(() => useVoiceToText({ onTranscript, onError }));
+    await act(async () => {
+      await result.current.startListening();
+    });
+    expect(result.current.isListening).toBe(true);
+    await act(async () => {
+      result.current.renunta();
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(result.current.isListening).toBe(false);
+    expect(transcribeAudio).not.toHaveBeenCalled();
+    expect(onTranscript).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("m2 · după renunta, o pornire nouă transcrie ca azi (steagul nu rămâne agățat)", async () => {
+    const onTranscript = vi.fn();
+    const { result } = renderHook(() => useVoiceToText({ onTranscript }));
+    await act(async () => {
+      await result.current.startListening();
+    });
+    await act(async () => {
+      result.current.renunta();
+    });
+    await act(async () => {
+      await result.current.startListening();
+    });
+    await act(async () => {
+      result.current.stopListening();
+    });
+    await waitFor(() => expect(onTranscript).toHaveBeenCalledWith("Vreau raportul vineri."));
+    expect(transcribeAudio).toHaveBeenCalledTimes(1);
+  });
+
+  it("m3 · renunta cât getUserMedia așteaptă: la răspuns pistele se opresc, nimic nu se înregistrează", async () => {
+    let rezolva!: (s: unknown) => void;
+    const opreste = vi.fn();
+    const getUserMedia = vi.fn(() => new Promise((ok) => (rezolva = ok)));
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia } });
+    const onTranscript = vi.fn();
+    const onError = vi.fn();
+    const { result } = renderHook(() => useVoiceToText({ onTranscript, onError }));
+    let pornire!: Promise<void>;
+    act(() => {
+      pornire = result.current.startListening();
+    });
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    act(() => {
+      result.current.renunta();
+    });
+    await act(async () => {
+      rezolva({ getTracks: () => [{ stop: opreste }] });
+      await pornire;
+    });
+    expect(opreste).toHaveBeenCalledTimes(1);
+    expect(result.current.isListening).toBe(false);
+    expect(transcribeAudio).not.toHaveBeenCalled();
+    expect(onTranscript).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("m4 · renunta cât transcribeAudio așteaptă: nici onTranscript, nici onError", async () => {
+    let rezolva!: (v: unknown) => void;
+    transcribeAudio.mockReturnValue(new Promise((ok) => (rezolva = ok)));
+    const onTranscript = vi.fn();
+    const onError = vi.fn();
+    const { result } = renderHook(() => useVoiceToText({ onTranscript, onError }));
+    await act(async () => {
+      await result.current.startListening();
+    });
+    await act(async () => {
+      result.current.stopListening();
+    });
+    await waitFor(() => expect(transcribeAudio).toHaveBeenCalledTimes(1));
+    expect(result.current.isTranscribing).toBe(true);
+    act(() => {
+      result.current.renunta();
+    });
+    await act(async () => {
+      rezolva({ text: "Vreau raportul vineri.", estimated_usd: 0 });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(onTranscript).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    expect(result.current.isTranscribing).toBe(false);
+  });
+});
