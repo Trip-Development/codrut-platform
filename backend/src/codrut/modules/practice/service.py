@@ -91,7 +91,15 @@ _NOTE_IN_LUCRU: set[asyncio.Task] = set()
 
 async def asteapta_notele() -> None:
     """Așteaptă notele în lucru — pentru teste (plicul 247)."""
-    while _NOTE_IN_LUCRU:
+    # plicul 290: numai sarcinile nefinalizate din bucla curentă (ca la 288); altfel bucla
+    # nu se oprește când rămâne o sarcină de la o buclă închisă.
+    bucla = asyncio.get_running_loop()
+    while True:
+        for sarcina in list(_NOTE_IN_LUCRU):
+            if sarcina.done() or sarcina.get_loop() is not bucla:
+                _NOTE_IN_LUCRU.discard(sarcina)
+        if not _NOTE_IN_LUCRU:
+            return
         await asyncio.gather(*list(_NOTE_IN_LUCRU), return_exceptions=True)
 
 # Blocul tehnic pe care `rezumat.md` il cere modelului la finalul sintezei.

@@ -76,7 +76,15 @@ def cu_cursa(baza: Any, settings: Settings, lista: tuple[str, ...]) -> Any:
 
 async def asteapta_in_fundal() -> None:
     """Pentru teste și oprire: așteaptă sarcinile lui Google rămase în fundal."""
-    while _IN_FUNDAL:
+    # plicul 290: numai sarcinile nefinalizate din bucla curentă (ca la 288); altfel bucla
+    # nu se oprește când rămâne o sarcină de la o buclă închisă.
+    bucla = asyncio.get_running_loop()
+    while True:
+        for sarcina in list(_IN_FUNDAL):
+            if sarcina.done() or sarcina.get_loop() is not bucla:
+                _IN_FUNDAL.discard(sarcina)
+        if not _IN_FUNDAL:
+            return
         await asyncio.gather(*list(_IN_FUNDAL), return_exceptions=True)
 
 
