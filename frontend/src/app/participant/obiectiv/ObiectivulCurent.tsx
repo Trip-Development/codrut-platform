@@ -19,13 +19,23 @@ export function ObiectivulCurent({
   obiectivHref,
   onExerseaza,
   blocat,
+  porneste = false,
 }: {
   projectId: string;
   obiectivHref: string;
   onExerseaza: () => void;
   blocat: boolean;
+  /** Plicul 285: exercițiul pornește acum (de pe orice buton). */
+  porneste?: boolean;
 }) {
   const [stare, setStare] = useState<ObiectivulMeu | null>(null);
+  // CI-285-3: „Se inițializează...” numai pe butonul apăsat; se șterge când pornirea s-a terminat.
+  const [apasat, setApasat] = useState(false);
+  const [pornestePrecedent, setPornestePrecedent] = useState(porneste);
+  if (porneste !== pornestePrecedent) {
+    setPornestePrecedent(porneste);
+    if (!porneste) setApasat(false);
+  }
 
   useEffect(() => {
     let activ = true;
@@ -83,14 +93,21 @@ export function ObiectivulCurent({
         {obiectiv.situatie.trim() ? <p>{TEXTE.T7(obiectiv.situatie)}</p> : null}
         <p className="text-muted-foreground">{TEXTE.T8(obiectiv.semnDeReusita)}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <Button size="sm" disabled={blocat} onClick={onExerseaza}>
-            {TEXTE.T9}
+          <Button
+            size="sm"
+            disabled={blocat || porneste}
+            onClick={() => {
+              setApasat(true);
+              onExerseaza();
+            }}
+          >
+            {porneste && apasat ? "Se inițializează..." : TEXTE.T9}
           </Button>
           <a href={obiectivHref} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
             {TEXTE.T10}
           </a>
         </div>
-        {blocat ? <p className="text-xs text-muted-foreground">{TEXTE.T11}</p> : null}
+        {blocat && !porneste ? <p className="text-xs text-muted-foreground">{TEXTE.T11}</p> : null}
       </CardContent>
     </Card>
   );

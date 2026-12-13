@@ -149,3 +149,25 @@ describe("ObiectivulCurent", () => {
     expect(screen.getByText("Bifează întâi acordul de mai jos.")).toBeTruthy();
   });
 });
+
+describe("ObiectivulCurent — pornirea (plicul 285)", () => {
+  it("g2. apăsat și `porneste`: „Se inițializează...”, dezactivat, fără îndemnul la acord; fără `porneste`, ca la g", async () => {
+    lista();
+    ales(OBIECTIVE[0], "2026-11-19T10:00:00Z");
+    const { ObiectivulCurent } = await import("./ObiectivulCurent");
+    const onExerseaza = vi.fn();
+    const props = { projectId: "proiect-1", obiectivHref: "/participant/obiectiv?project=proiect-1", onExerseaza };
+    const { rerender } = render(<ObiectivulCurent {...props} blocat={false} porneste={false} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Exersează pe obiectiv" }));
+    expect(onExerseaza).toHaveBeenCalledTimes(1);
+
+    rerender(<ObiectivulCurent {...props} blocat={true} porneste={true} />);
+    const buton = screen.getByRole("button", { name: "Se inițializează..." }) as HTMLButtonElement;
+    expect(buton.disabled).toBe(true);
+    expect(screen.queryByText("Bifează întâi acordul de mai jos.")).toBeNull();
+
+    rerender(<ObiectivulCurent {...props} blocat={true} porneste={false} />);
+    expect((screen.getByRole("button", { name: "Exersează pe obiectiv" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Bifează întâi acordul de mai jos.")).toBeTruthy();
+  });
+});
