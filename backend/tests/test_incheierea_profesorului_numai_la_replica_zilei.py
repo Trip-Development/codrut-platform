@@ -59,10 +59,15 @@ async def test_la_replica_zilei_profesorul_primeste_incheierea_o_data_la_final()
     from codrut.core.database import SessionLocal
     from codrut.modules.practice import replica_zilei as rz
     from codrut.modules.practice.alias import codul_omului
-    from codrut.modules.practice.prompts import FARA_SCENA, get_prompts_pe_meserii
+    from codrut.modules.practice.prompts import (  # ESTI_AI_REPLICA_ZILEI: plicul 270
+        ESTI_AI_REPLICA_ZILEI,
+        FARA_SCENA,
+        get_prompts_pe_meserii,
+    )
     from codrut.modules.practice.service import SCENA_CELUILALT
     from test_replica_zilei_profesor import ACUM, ProfesorFals, proiect_legat, setari, trimite
 
+    SEP = "\n\n---\n"
     settings = setari()
     async with SessionLocal() as session:
         ctx = await proiect_legat(session)
@@ -79,9 +84,10 @@ async def test_la_replica_zilei_profesorul_primeste_incheierea_o_data_la_final()
             biblioteca_path=settings.biblioteca_path, profil_rol=None,
         )
         instr = cerere.system_instruction
-        assert instr == exersare + "\n\n---\n" + TEXT_APROBAT
-        assert instr.count(TEXT_APROBAT) == 1 and instr.endswith(TEXT_APROBAT)
-        assert instr.endswith(FARA_SCENA + "\n\n---\n" + TEXT_APROBAT)
+        assert instr == exersare + SEP + TEXT_APROBAT + SEP + ESTI_AI_REPLICA_ZILEI  # plicul 270
+        assert instr.count(TEXT_APROBAT) == 1 and instr.endswith(
+            TEXT_APROBAT + SEP + ESTI_AI_REPLICA_ZILEI)
+        assert instr.endswith(FARA_SCENA + SEP + TEXT_APROBAT + SEP + ESTI_AI_REPLICA_ZILEI)
         assert [m.role for m in cerere.messages] == ["user"]
         assert cerere.messages[0].text == (
             f"{SCENA_CELUILALT}\n{stare['situatie']['text']}\n\n{replica}"

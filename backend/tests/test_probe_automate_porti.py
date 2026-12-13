@@ -13,7 +13,7 @@ from codrut.tools.probe_automate import (
 )
 
 EVALUARE_SUB_9 = (
-    "Elena Marin: Bine, dar raportul tot lipsește.\n\n"
+    "Ana: Bine, dar raportul tot lipsește.\n\n"
     "**Evaluare:** Ai spus „eu am făcut ce mi s-a cerut”, iar asta mută discuția pe vină. "
     "Ai fi putut spune: «Îmi pare rău pentru întârziere, ți-l trimit până la 14.» "
     "— ar fi închis subiectul.\n[🏆 Scor: 6/10]"
@@ -48,9 +48,9 @@ def test_replica_model_cere_si_formularea_si_ghilimelele() -> None:
 
 
 def test_personajul_se_gaseste_dupa_nume_nu_dupa_prenumele_omului() -> None:
-    assert personajul("Mihai, astăzi joci cu Elena Marin, colega ta.") == "Elena Marin"
-    assert personajul("Salut, Mihai. Cum îți merge ziua?") is None
-    assert personajul("Șerban intră în birou.") == "Mihai Șerban"
+    assert personajul("Fox, astăzi joci cu Elena, colega ta.") == "Elena"
+    assert personajul("Salut, Fox. Cum îți merge ziua?") is None
+    assert personajul("Vlad intră în birou.") == "Vlad"
 
 
 def _pas(nr, fel, raspuns, om=None, eroare=None):
@@ -60,9 +60,9 @@ def _pas(nr, fel, raspuns, om=None, eroare=None):
 def test_portile_unei_sesiuni_de_role_play() -> None:
     pasi = [
         _pas(1, "salut", "Salut. Ești gata de un joc de rol?"),
-        _pas(2, "pornire", "Scena: Elena Marin, colega ta, te oprește pe hol.", "Da, hai."),
+        _pas(2, "pornire", "Scena: Ana, colega ta, te oprește pe hol.", "Da, hai."),
         _pas(3, "joc", EVALUARE_SUB_9, "Păi nu e vina mea, eu am făcut ce mi s-a cerut."),
-        _pas(4, "joc", "Elena Marin: Bine.\n\n**Evaluare:** fără notă."),
+        _pas(4, "joc", "Ana: Bine.\n\n**Evaluare:** fără notă."),
         _pas(5, "despartire", "Zi faină și ție, Mihai!", "Mulțumesc, zi faină!"),
     ]
 
@@ -74,7 +74,7 @@ def test_portile_unei_sesiuni_de_role_play() -> None:
     # Poarta 4 se uita la FIECARE pas de joc, nu la toata sedinta lipita — plicul 115. Aici
     # sunt doi pasi in care vorbeste cineva, si la amandoi e personajul dat de aplicatie.
     # („Scena:" de la pasul 2 e o rubrica, nu un vorbitor.)
-    assert p["4"]["personaj"] == "Elena Marin" and p["4"]["trecute"] == p["4"]["instante"] == 2
+    assert p["4"]["personaj"] == "Ana" and p["4"]["trecute"] == p["4"]["instante"] == 2
     assert p["5"]["picate"] == [] and p["7"]["picate"] == []
 
 

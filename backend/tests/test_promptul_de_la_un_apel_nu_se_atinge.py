@@ -27,7 +27,9 @@ from codrut.modules.practice.prompts import (
 # ambele drumuri; restul fișierului neschimbat.
 # Plicul 249, hotărârea lui Andrei din 21 nov ([esti-ai-fara-glume]): propoziția „după ce ai
 # răspuns” adăugată la final, pentru ambele drumuri; restul fișierului neschimbat.
-AMPRENTA_ACTOR_MD = "e0bb998ce837bc24f51ca507cb9334aa1e2d3f581ed48f0d5ebc5c9b06cf43a4"
+# Plicul 277, [277-text-nume] (6 dec): paragraful cu lista de prenume, după SETUP, pe ambele
+# drumuri.
+AMPRENTA_ACTOR_MD = "f58b7ad20d6508d7dede0c24d32e08bde0473da773d941755be0587549e2a0aa"
 
 CAP_VECHI = "Ești simultan actor și Cody-ca-profesor."
 CAP_NOU = "NU ești Cody-ca-profesor"

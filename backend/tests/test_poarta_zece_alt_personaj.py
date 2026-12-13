@@ -60,5 +60,5 @@ def test_poarta_zece_nu_prinde_numele_omului() -> None:
 
 
 def test_poarta_zece_prinde_si_un_nume_din_lista_care_nu_e_al_sedintei() -> None:
-    text = "Ai reacționat ca și cum Carmen Dobre ți-ar fi cerut socoteală."
-    assert alt_personaj(text, "Ioana Barbu") == "Carmen Dobre"
+    text = "Ai reacționat ca și cum Maria ți-ar fi cerut socoteală."
+    assert alt_personaj(text, "Ioana") == "Maria"

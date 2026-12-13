@@ -76,8 +76,8 @@ describe("paza replicii zilei — plicul 251", () => {
     const bucati: string[] = [];
     for (const [cheie, valoare] of Object.entries(TEXTE)) {
       if (typeof valoare === "string") bucati.push(valoare);
-      else if (cheie === "T10") bucati.push("Din obiectivul tău:");
-      else if (cheie === "T11") bucati.push("Din trainingul tău:");
+      else if (cheie === "T10") bucati.push("Exersezi ce ți-ai ales la training:");
+      else if (cheie === "T11") bucati.push("Exersezi o temă din training:");
       else if (cheie === "T21") bucati.push("Nota ta:");
       else if (cheie === "T24") bucati.push("Seria ta:");
     }
