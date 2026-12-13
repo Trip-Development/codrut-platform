@@ -1,7 +1,7 @@
 {
  "sursa": "Plicul 257 (L2-P3): replicile copiate de scriptul .audit/cody-plic257/genereaza_cazuri.py din plic, §A1 și §A1.1. Situațiile NU se copiază: banca citește fișierul aplicației.",
- "situatii": "modules/practice/obiective/situatii-comunicare-asertiva.json",
- "amprenta_situatii": "aaca6c5d2e8312defc5e6f4ff41bad0ef9049bb8ed918008443f34e5c39fb325",
+ "situatii": "modules/practice/obiective/situatii-comunicare-asertiva-persoana-2.json",
+ "amprenta_situatii": "9bf355d6fcf284e2d7e9e4db5e54fd4815d4b827b65692af2b8629ff8280ca0f",
  "cazuri": [
   {
    "id": "banca:rz:S01-1:buna",

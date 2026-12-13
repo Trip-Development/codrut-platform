@@ -522,6 +522,7 @@ class PracticeDailySituationItem(BaseModel):
     text: str
     obiectiv_nr: int
     obiectiv_titlu: str
+    rol_dativ: str | None = None  # plicul 286: „șefului”…; null = întrebarea fără rol
 
 
 class PracticeDailyReplyToday(BaseModel):

@@ -247,7 +247,8 @@ async def _zilele(
 
 
 def _situatia(s: PracticeDailySituation, o: PracticeObjective) -> dict:
-    return {"id": s.id, "text": s.text, "obiectiv_nr": o.order_index, "obiectiv_titlu": o.title}
+    return {"id": s.id, "text": s.text, "obiectiv_nr": o.order_index, "obiectiv_titlu": o.title,
+            "rol_dativ": s.role_dative}
 
 
 def _azi(r: PracticeDailyReply) -> dict:

@@ -8,7 +8,7 @@ import { useVoiceToText } from "@/hooks/useVoiceToText";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { TEXTE, formateazaNota, textulSituatiei } from "./texte";
+import { TEXTE, T12_CU_ROL, formateazaNota, textulSituatiei } from "./texte";
 import { ButonulConversatiei, RandulVocii } from "@/components/voce/ButonulConversatiei";
 import { useConversatiaCuVoce } from "@/components/voce/useConversatiaCuVoce";
 import { useVoceActiva } from "@/components/voce/useVoceActiva";
@@ -236,7 +236,7 @@ export function ReplicaZilei({ projectId, exerseazaHref }: { projectId: string; 
         ) : (
           <form onSubmit={handleTrimite} className="flex flex-col gap-2">
             <label htmlFor="replica-zilei-caseta" className="text-sm font-medium text-foreground">
-              {TEXTE.T12}
+              {situatie.rolDativ ? T12_CU_ROL(situatie.rolDativ) : TEXTE.T12}
             </label>
             <div className="relative">
               <Textarea

@@ -2,6 +2,7 @@
 // [replica-zilei-texte-ecran]), cu T12 din corecția 5. Nu se reformulează aici.
 // Mesajele serverului (S1–S5, plicul 236) și ale microfonului (TEXTE_MICROFON, plicul 170) vin cum sunt.
 // Plicul 270: T3, T10, T11, T12 schimbate (Andrei, 25 nov 14:35, [replica-zilei-texte-ecran]; T11 [replica-zilei-cartonas]).
+// Plicul 286: T12_CU_ROL (întrebarea cu rolul), în afara lui TEXTE; T12 rămâne pentru situațiile fără rol.
 
 // „de” când ultimele două cifre sunt 00 sau de la 20 în sus.
 function cuDe(n: number): boolean {
@@ -50,6 +51,12 @@ export const TEXTE = {
   T34: "Cody e în pauză. Revine în curând.",
   T35: "Nu am putut trimite replica. Încearcă din nou.",
 } as const;
+
+// Plicul 286: întrebarea cu rolul (Andrei, 25 nov 14:35, [replica-zilei-texte-ecran]), scrisă de
+// .audit/cody-plic286/j0_intrebarea_286.py din J0 (nu se tastează). Fără rol rămâne T12.
+const PREFIX_T12_ROL = "Ce îi spui ";
+const SUFIX_T12_ROL = "? Scrie replica ta, cu cuvintele pe care le-ai folosi.";
+export const T12_CU_ROL = (rolDativ: string) => `${PREFIX_T12_ROL}${rolDativ}${SUFIX_T12_ROL}`;
 
 /** Nota cu o zecimală, virgulă în loc de punct, fără „,0” (7 → „7”, 7.5 → „7,5”). */
 export function formateazaNota(nota: number): string {
