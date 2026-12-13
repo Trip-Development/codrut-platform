@@ -654,6 +654,7 @@ export function PracticeWorkspace({
             projectId={projectId}
             obiectivHref={obiectivHref}
             blocat={isLoading || (acordLipsa && !bifat)}
+            porneste={isLoading}
             onExerseaza={() => handleStartSession("roleplay", true)}
           />
         ) : null}
@@ -951,7 +952,11 @@ export function PracticeWorkspace({
             <span className="text-[11px] font-medium text-muted-foreground mb-1 px-1">
               Cody
             </span>
-            <div className="bg-muted/70 text-muted-foreground border rounded-lg rounded-bl-none px-4 py-2.5 text-xs flex items-center gap-2">
+            <div
+              role="status"
+              aria-live="polite"
+              className="bg-muted/70 text-muted-foreground border rounded-lg rounded-bl-none px-4 py-2.5 text-xs flex items-center gap-2"
+            >
               <span className="inline-block w-2 h-2 rounded-full bg-primary animate-pulse" />
               <span>Cody scrie...</span>
             </div>

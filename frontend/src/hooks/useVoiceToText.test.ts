@@ -6,9 +6,9 @@
  *  B. microfonul blocat de browser nu mai scrie „Eroare voce: Permission denied".
  */
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TEXTE_MICROFON, mesajDeMicrofon, useVoiceToText } from "@/hooks/useVoiceToText";
+import { PLAFON_ONSTOP_MS, TEXTE_MICROFON, mesajDeMicrofon, useVoiceToText } from "@/hooks/useVoiceToText";
 
 const transcribeAudio = vi.hoisted(() => vi.fn());
 vi.mock("@/api/practice", () => ({ transcribeAudio }));
@@ -331,6 +331,125 @@ describe("useVoiceToText — renunta (plicul 278-B)", () => {
     });
     expect(onTranscript).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
+    expect(result.current.isTranscribing).toBe(false);
+  });
+});
+
+/**
+ * Plicul 285 — semnul la oprirea microfonului. Un `MediaRecorder` „lent”: `onstop` vine după
+ * `intarziere` ms (ceas fals) sau deloc (`null`). Ceasul nu curge singur.
+ */
+describe("useVoiceToText — semnul la oprire (plicul 285)", () => {
+  function recorderLent(intarziere: number | null) {
+    class RecorderLent {
+      state = "recording";
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() {}
+      stop() {
+        this.state = "inactive";
+        const f = this.onstop;
+        if (intarziere !== null) setTimeout(() => f?.(), intarziere);
+      }
+      static isTypeSupported() {
+        return true;
+      }
+    }
+    vi.stubGlobal("MediaRecorder", RecorderLent);
+  }
+  async function pornit(intarziere: number | null) {
+    recorderLent(intarziere);
+    const onTranscript = vi.fn();
+    const onError = vi.fn();
+    const { result } = renderHook(() => useVoiceToText({ onTranscript, onError }));
+    await act(async () => {
+      await result.current.startListening();
+    });
+    vi.useFakeTimers({ shouldAdvanceTime: false, toFake: ["setTimeout", "clearTimeout", "Date"] });
+    return { result, onTranscript, onError };
+  }
+
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    transcribeAudio.mockReset();
+    transcribeAudio.mockResolvedValue({ text: "Vreau raportul vineri.", estimated_usd: 0 });
+    pregatesteBrowserul();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("h1 · oprit: isTranscribing e adevărat imediat, înainte de onstop", async () => {
+    const { result, onTranscript } = await pornit(1500);
+    act(() => {
+      result.current.stopListening();
+    });
+    expect(result.current.isTranscribing).toBe(true);
+    expect(transcribeAudio).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(transcribeAudio).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(onTranscript).toHaveBeenCalledWith("Vreau raportul vineri.");
+    expect(result.current.isTranscribing).toBe(false);
+  });
+
+  it("h2 · clip prea scurt: după onstop isTranscribing e fals, fără transcriere și fără mesaj", async () => {
+    vi.stubGlobal("Blob", class extends Blob {
+      get size() {
+        return 50;
+      }
+    });
+    const { result, onError } = await pornit(1500);
+    act(() => {
+      result.current.stopListening();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(result.current.isTranscribing).toBe(false);
+    expect(transcribeAudio).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    expect(result.current.error).toBeNull();
+  });
+
+  it("h3 · renunta: isTranscribing rămâne fals înainte și după onstop; nicio transcriere", async () => {
+    const { result } = await pornit(1500);
+    act(() => {
+      result.current.renunta();
+    });
+    expect(result.current.isTranscribing).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(result.current.isTranscribing).toBe(false);
+    expect(transcribeAudio).not.toHaveBeenCalled();
+  });
+
+  it("h4 · onstop nu vine: semnul imediat, încă acolo la PLAFON − 1, dispărut la PLAFON; nicio transcriere", async () => {
+    const { result } = await pornit(null);
+    act(() => {
+      result.current.stopListening();
+    });
+    expect(result.current.isTranscribing).toBe(true);
+    expect(PLAFON_ONSTOP_MS).toBe(5000);
+    await act(() => vi.advanceTimersByTimeAsync(PLAFON_ONSTOP_MS - 1));
+    expect(result.current.isTranscribing).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(result.current.isTranscribing).toBe(false);
+    expect(transcribeAudio).not.toHaveBeenCalled();
+  });
+
+  it("h5 · onstop vine după plasă (6000 ms): nicio transcriere, isTranscribing rămâne fals (CI-285-2)", async () => {
+    const { result, onTranscript } = await pornit(6000);
+    act(() => {
+      result.current.stopListening();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(transcribeAudio).not.toHaveBeenCalled();
+    expect(onTranscript).not.toHaveBeenCalled();
     expect(result.current.isTranscribing).toBe(false);
   });
 });
