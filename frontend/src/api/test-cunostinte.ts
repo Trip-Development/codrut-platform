@@ -181,3 +181,59 @@ export async function salveazaSetarileTestului(
   if (!res.ok) throw await eroare(res);
   return setariDinContract(await res.json());
 }
+
+// Plicul 282-B: scorurile testului pentru trainer. Se cer pe server, ca Camera (`getTrainingRoom`):
+// o eroare sau o excepție întoarce `null`, iar ecranul nu arată blocul (CI-282BM-2).
+export type ScorulOmului = { x: number; n: number; trimisLa: string } | null;
+
+export type RezultateleTestului = {
+  areOra: boolean;
+  test: { titlu: string; versiune: number } | null;
+  oameni: {
+    participantProfileId: string;
+    inainte: ScorulOmului;
+    dupa: ScorulOmului;
+    saseSaptamani: ScorulOmului;
+  }[];
+  grup: { moment: Moment; trimis: number; din: number; media: number | null; n: number }[];
+};
+
+function scorDinContract(s: S["PracticeKnowledgeResultScoreItem"] | null | undefined): ScorulOmului {
+  return s ? { x: s.x, n: s.n, trimisLa: s.trimis_la } : null;
+}
+
+export async function getRezultateleTestului(
+  projectId: string,
+  options: { headers?: HeadersInit } = {},
+): Promise<RezultateleTestului | null> {
+  let res: Response;
+  try {
+    res = await apiFetch(`${baza(projectId)}/rezultate`, {
+      cache: "no-store",
+      credentials: "include",
+      ...options,
+    });
+  } catch {
+    return null;
+  }
+  if (!res.ok) return null;
+  const d = (await res.json().catch(() => null)) as S["PracticeKnowledgeResultsResponse"] | null;
+  if (!d) return null;
+  return {
+    areOra: Boolean(d.are_ora),
+    test: d.test ? { titlu: d.test.titlu, versiune: d.test.versiune } : null,
+    oameni: (d.oameni ?? []).map((o) => ({
+      participantProfileId: o.participant_profile_id,
+      inainte: scorDinContract(o.inainte),
+      dupa: scorDinContract(o.dupa),
+      saseSaptamani: scorDinContract(o.sase_saptamani),
+    })),
+    grup: (d.grup ?? []).map((g) => ({
+      moment: g.moment,
+      trimis: g.trimis,
+      din: g.din,
+      media: g.media ?? null,
+      n: g.n,
+    })),
+  };
+}

@@ -51,6 +51,7 @@ from codrut.modules.practice.schemas import (
     PracticeDashboardResponse,
     PracticeEvolutionResponse,
     PracticeKnowledgeQuestionsResponse,
+    PracticeKnowledgeResultsResponse,
     PracticeKnowledgeReviewResponse,
     PracticeKnowledgeSettingsRequest,
     PracticeKnowledgeSettingsResponse,
@@ -82,6 +83,7 @@ from codrut.modules.practice.schemas import (
 from codrut.modules.practice.service import PracticeSessionService
 from codrut.modules.practice.setup_service import PracticeSetupService
 from codrut.modules.practice.teste_cunostinte import raspunsuri
+from codrut.modules.practice.teste_cunostinte import rezultate as rezultatele_testului
 from codrut.modules.practice.teste_cunostinte import setari as setari_testului
 from codrut.modules.practice.voce import cu_vocea, cu_vocea_zilei  # plicul 278-A
 
@@ -767,3 +769,19 @@ async def save_knowledge_test_settings(
     )
     await session.commit()
     return PracticeKnowledgeSettingsResponse(**stare)
+
+
+@router.get(
+    "/projects/{project_id}/test-cunostinte/rezultate",
+    response_model=PracticeKnowledgeResultsResponse,
+)
+async def get_knowledge_test_results(
+    project_id: UUID,
+    principal: Annotated[SessionPrincipal, Depends(current_principal)],
+    session: Annotated[AsyncSession, Depends(db_session)],
+) -> PracticeKnowledgeResultsResponse:
+    """Scorurile testului de cunoștințe pe proiect, pentru trainer (plicul 282-B, CI-282-1)."""
+    await require_project_trainer(session, principal, project_id)
+    return PracticeKnowledgeResultsResponse(
+        **await rezultatele_testului.rezultatele_proiectului(session, project_id)
+    )

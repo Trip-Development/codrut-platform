@@ -715,3 +715,39 @@ class PracticeKnowledgeSettingsRequest(BaseModel):
     ora: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     zile: int = Field(default=1, ge=1, le=5)
     sase_saptamani: bool = False
+
+
+# ---- testul de cunoștințe, scorurile pentru trainer (plicul 282-B, C2-P3) ----
+
+
+class PracticeKnowledgeResultScoreItem(BaseModel):
+    x: int
+    n: int
+    trimis_la: datetime
+
+
+class PracticeKnowledgeResultPersonItem(BaseModel):
+    participant_profile_id: UUID
+    inainte: PracticeKnowledgeResultScoreItem | None = None
+    dupa: PracticeKnowledgeResultScoreItem | None = None
+    sase_saptamani: PracticeKnowledgeResultScoreItem | None = None
+
+
+class PracticeKnowledgeResultGroupItem(BaseModel):
+    moment: KnowledgeMoment
+    trimis: int
+    din: int
+    media: float | None = None
+    n: int
+
+
+class PracticeKnowledgeResultTestItem(BaseModel):
+    titlu: str
+    versiune: int
+
+
+class PracticeKnowledgeResultsResponse(BaseModel):
+    are_ora: bool
+    test: PracticeKnowledgeResultTestItem | None = None
+    oameni: list[PracticeKnowledgeResultPersonItem] = Field(default_factory=list)
+    grup: list[PracticeKnowledgeResultGroupItem] = Field(default_factory=list)
