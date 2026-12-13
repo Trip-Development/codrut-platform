@@ -49,6 +49,39 @@ async def context_cu_test(*, sase: bool = False, al_doilea: bool = True) -> dict
     return ctx
 
 
+_PROIECTE_CU_URME = (
+    "select project_id from practice_knowledge_submissions union "
+    "select project_id from practice_program_settings where knowledge_test_id is not null"
+)
+
+
+async def _proiecte_cu_urme() -> set:
+    async with SessionLocal() as s:
+        return set((await s.execute(text(_PROIECTE_CU_URME))).scalars().all())
+
+
+@pytest.fixture(autouse=True)
+async def curata_proiectele_testului():
+    """CI-282AM-1: testele de rută salvează în bază; la final (în `finally`), pentru proiectele
+    create de test, se șterg trimiterile și se scoate testul ales din setări. Altfel bifele
+    rămase opresc coborârea lui 0080 (`fk_pk_answers_question`), după ordinea rulării."""
+    inainte = await _proiecte_cu_urme()
+    try:
+        yield
+    finally:
+        noi = await _proiecte_cu_urme() - inainte
+        async with SessionLocal() as s:
+            for p in noi:
+                await s.execute(text(
+                    "delete from practice_knowledge_submissions where project_id = :p"
+                ), {"p": p})
+                await s.execute(text(
+                    "update practice_program_settings set knowledge_test_id = null "
+                    "where project_id = :p"
+                ), {"p": p})
+            await s.commit()
+
+
 def ingheata(monkeypatch, cand: str) -> None:
     from codrut.modules.practice.teste_cunostinte import raspunsuri, setari
 
