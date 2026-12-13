@@ -31,7 +31,8 @@ from codrut.core.config import get_settings
 MOSTRA_P01A = 'Ai recunoscut direct faptul că sarcina a venit târziu, fără să te justifici sau să cauți scuze improvizate. Mutarea responsabilității decizionale prin prioritizare colaborativă este excelentă: cererea „ce ar trebui să mut din lista ta ca să încapă?” demonstrează că respecți timpul celuilalt, dar păstrezi și termenul limită ferm. Ai transformat o potențială tensiune într-o discuție clară de lucru.\n\n[🏆 Scor: 10/10]\n\nCum îi răspunzi acum Elenei Marin dacă ea îți spune: „N-ai ce să muți, toate sunt priorități de la conducere”?'  # noqa: E501
 MOSTRA_P02A = 'Ai livrat un mesaj impecabil structurat pe formula Eveniment – Efect – Cerere:\n• Ai punctat exact momentul și acțiunea concretă: „când clientul a întrebat de termen, ai spus că nu știi”. Fără acuzații vagi sau etichete.\n• Ai arătat impactul direct și realist: „Asta l-a neliniștit”.\n• Ai încheiat cu o soluție acționabilă pentru viitor: „aș vrea să avem termenul pregătit dinainte”.\n\nAbordarea a fost directă, calmă și perfect asertivă, oferindu-i lui Tudor o cale clară de îmbunătățire fără să-l ataci personal.\n\n[🏆 Scor: 10/10]\n\n— Cody'  # noqa: E501
 
-AMPRENTA = "aaca6c5d2e8312defc5e6f4ff41bad0ef9049bb8ed918008443f34e5c39fb325"
+# plicul 286: banca citește situațiile la persoana a doua (…-persoana-2.json); cea veche e aaca6c5d…
+AMPRENTA = "9bf355d6fcf284e2d7e9e4db5e54fd4815d4b827b65692af2b8629ff8280ca0f"
 
 
 def _rz():
@@ -92,7 +93,8 @@ def test_situatiile_din_aplicatie(tmp_path) -> None:
     rz = _rz()
     from codrut.modules.practice import replica_zilei
 
-    cale = Path(replica_zilei.__file__).parent / "obiective" / "situatii-comunicare-asertiva.json"
+    cale = (Path(replica_zilei.__file__).parent / "obiective"
+            / "situatii-comunicare-asertiva-persoana-2.json")
     assert rz.SITUATII == cale
     situatii = rz.citeste_situatiile(cale)
     assert len(situatii) == 36

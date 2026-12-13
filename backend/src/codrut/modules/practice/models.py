@@ -789,6 +789,7 @@ class PracticeDailySituation(TimestampMixin, Base):
 
     Textele vin din `obiective/situatii-comunicare-asertiva.json`, aprobate de Andrei; le încarcă
     migrarea 0073. Fără nume, fără firme.
+    Plicul 286: textele la persoana a doua și rolul le pune migrarea 0082 (…-persoana-2.json).
     """
 
     __tablename__ = "practice_daily_situations"
@@ -810,6 +811,8 @@ class PracticeDailySituation(TimestampMixin, Base):
         Boolean, nullable=False, default=True, server_default=text("true")
     )
     text: Mapped[str] = mapped_column(Text, nullable=False)
+    # plicul 286: cui îi vorbește omul, la dativ („șefului”), pentru întrebarea de pe ecran
+    role_dative: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class PracticeDailyReply(TimestampMixin, Base):

@@ -8426,6 +8426,17 @@
             "title": "Obiectiv Titlu",
             "type": "string"
           },
+          "rol_dativ": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rol Dativ"
+          },
           "text": {
             "title": "Text",
             "type": "string"

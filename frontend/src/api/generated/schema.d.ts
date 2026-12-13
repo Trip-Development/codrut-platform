@@ -5107,6 +5107,8 @@ export interface components {
             obiectiv_nr: number;
             /** Obiectiv Titlu */
             obiectiv_titlu: string;
+            /** Rol Dativ */
+            rol_dativ?: string | null;
             /** Text */
             text: string;
         };
