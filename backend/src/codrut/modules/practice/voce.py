@@ -21,6 +21,7 @@ import hashlib
 import logging
 import os
 import re
+import threading
 import time
 import unicodedata
 import uuid
@@ -254,6 +255,9 @@ class LimitaAtinsa(Exception):
     pass
 
 
+_LACAT_CHEI = threading.Lock()  # plicul 296: cheile se reîmprospătează o singură dată deodată
+
+
 @lru_cache(maxsize=4)
 def _cheile(cale: str):
     """Cheile Google, încărcate o singură dată pe proces (CI-278A-8)."""
@@ -271,8 +275,9 @@ def _token_sync(cale: str) -> str:
 
     try:
         credentials = _cheile(cale)
-        if not credentials.valid:
-            credentials.refresh(HttpxAuthRequest())
+        with _LACAT_CHEI:  # plicul 296: al doilea fir vede cheia proaspătă
+            if not credentials.valid:
+                credentials.refresh(HttpxAuthRequest())
     except VoceIndisponibila:
         raise
     except Exception as exc:
@@ -453,8 +458,15 @@ class ServiciulVocii:
             termen = time.monotonic() + self.settings.tts_timeout_seconds
             while time.monotonic() < termen:
                 await asyncio.sleep(0.2)
+                try:
+                    inca_tinut = await self.redis.get(lacat)
+                except RedisError as exc:
+                    raise VoceIndisponibila("redis") from exc
                 if self._proaspat(fisier):
                     return fisier, True, 0
+                if not inca_tinut:
+                    # plicul 296 (278-C obs. 2): celălalt a renunțat fără fișier → spunem acum
+                    raise VoceIndisponibila("ocupat")
             raise VoceIndisponibila("ocupat")
         try:
             if self._proaspat(fisier):
@@ -473,8 +485,8 @@ class ServiciulVocii:
                 for k, ex in ((om, 3 * 86400), (zi, 3 * 86400), (luna, 40 * 86400)):
                     await self.redis.incrby(k, len(text))
                     await self.redis.expire(k, ex)
-            except RedisError:
-                logger.warning("practice_voce contoarele nu s-au putut scrie")
+            except RedisError:  # plicul 296: literele nenumărate se pot aduna din jurnal
+                logger.warning("practice_voce_contoare rezultat=nescrise litere=%d", len(text))
             self._curatenie(dosar)
             return fisier, False, len(text)
         finally:
