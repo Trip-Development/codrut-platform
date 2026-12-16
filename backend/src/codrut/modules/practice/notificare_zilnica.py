@@ -156,7 +156,7 @@ async def descrierea(
     session: AsyncSession, principal: SessionPrincipal, project_id: uuid.UUID, settings: Settings
 ) -> dict:
     await _omul(session, principal, project_id)
-    publica = cheia_publica(settings)
+    publica = cheia_publica(settings) if settings.replica_zilei_enabled else None  # plicul 298
     return {"disponibila": publica is not None, "cheie_publica": publica, "ore": list(ORE)}
 
 
@@ -185,7 +185,7 @@ async def aboneaza(
     settings: Settings,
 ) -> dict:
     profil = await _omul(session, principal, project_id)
-    if cheia_publica(settings) is None:
+    if not settings.replica_zilei_enabled or cheia_publica(settings) is None:  # plicul 298
         raise _refuz(503, "notificare_indisponibila", "Notificarea nu e disponibilă.")
     _verifica_adresa(endpoint)
     if ora not in ORE:
@@ -314,6 +314,9 @@ async def trimite_toate(
 ) -> dict[str, int]:
     """O rulare: ia rândurile, trimite câte două deodată, apoi șterge abonările moarte."""
     gol = {"de_anuntat": 0, "trimise": 0, "sterse": 0, "respinse": 0}
+    if not settings.replica_zilei_enabled:  # plicul 298: replica oprită, nimic de anunțat
+        _rezumat(gol)
+        return gol
     if not cheile_se_pot_citi(settings):
         if _vreo_cheie_pusa(settings):
             logger.warning("cheile notificarii nu se pot citi")

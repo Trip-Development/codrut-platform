@@ -10,6 +10,9 @@ import os
 # `setdefault`: cine ruleaza suita cu alt model in mediu isi pastreaza alegerea.
 os.environ.setdefault("CODRUT_VERTEX_ACTOR_MODEL", "gemini-3.8-flash")
 os.environ.setdefault("CODRUT_VERTEX_EVALUATOR_MODEL", "gemini-3.8-flash")
+# plicul 298: suita rulează cu „O replică pe zi” aprinsă, ca proba; implicitul oprit (live) îl
+# păzește test_replica_zilei_comutator_298.py::test_c0.
+os.environ.setdefault("CODRUT_REPLICA_ZILEI_ENABLED", "true")
 
 import uuid
 from collections.abc import Callable
