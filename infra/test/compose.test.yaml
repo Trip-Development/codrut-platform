@@ -31,7 +31,10 @@ services:
     restart: unless-stopped
 
   testdb:
-    image: postgres:17-bookworm
+    # Plicul 302: versiunea fixă a bazei (cea care rula pe probă la 2026-12-16), cu amprenta
+    # imaginii. Eticheta mobilă (17-bookworm) lăsa orice punere să schimbe baza pe nevăzute.
+    # Se schimbă numai printr-un plic care spune ce versiune și de ce.
+    image: postgres:17.12-bookworm@sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-codytest}
       POSTGRES_USER: ${POSTGRES_USER:-codytest}
