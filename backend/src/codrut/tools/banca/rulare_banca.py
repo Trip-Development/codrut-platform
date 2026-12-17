@@ -22,18 +22,28 @@ salutul și scena sunt fixe, nu se mai cer modelului) + 39 profesor + 14 închid
 Plicul 259: `--obiectiv` (numai cu banca întreagă) adaugă, DUPĂ rezumat, cazurile pe obiectiv din
 `cazuri/obiectiv.json` (O01, O02 cu setup-ul generat din obiectiv; O03-a/b/c la profesor), +13
 apeluri; primele apeluri rămân exact cele fără steag. Fără `--obiectiv` banca e cea de dinainte.
+
+Plicul 274: `--frana-dolari X` (exclusiv cu `--plafon-dolari`) = frâna PE DRUM: înaintea fiecărei
+încercări spre furnizor (apel sau reluare la rețea), dacă `cheltuit + 2 × costul maxim al cererii
+> X`, nu se mai cheamă nimic, rularea se oprește curat, verdictul se scrie („OPRIT LA FRÂNĂ”,
+ieșirea 6). Cu frâna, poarta costului maxim de la pornire (ieșirea 5) nu se aplică.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
+import logging
 import math
+import os
 import re
 import sys
 import time
 import uuid
+from collections import Counter
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -47,10 +57,10 @@ from codrut.contracts.generation import (
     TokenUsage,
 )
 from codrut.core.config import get_settings
-from codrut.modules.practice import obiective
+from codrut.modules.practice import cursa_motoare, motor_anthropic, obiective
 from codrut.modules.practice.evaluator import PracticeEvaluator
 from codrut.modules.practice.generation_provider import build_generation_provider
-from codrut.modules.practice.pricing import estimate_cost, estimate_pessimistic_cost
+from codrut.modules.practice.pricing import _tabelul, estimate_cost, estimate_pessimistic_cost
 from codrut.modules.practice.prompts import (
     CODY_PROMPT_VERSION,
     REPLICA_DE_CONFIRMARE,
@@ -366,6 +376,174 @@ def _e_de_retea(err: Exception) -> bool:
         "Timeout" in type(err).__name__)
 
 
+class _OpritDeFrana(BaseException):  # noqa: N818
+    """Plicul 274: frâna în dolari a refuzat încercarea următoare. `BaseException`, nu
+    `Exception`: `_cere` și evaluatorul prind `Exception` ca pe o eroare de model și ar continua
+    rularea; așa trece până la `un_caz`, care oprește curat (ca `--plafon-apeluri`)."""
+
+
+def cost_maxim_cerere(setari, cerere: GenerationRequest) -> Decimal:
+    """Plicul 274: costul cel mai rău al UNEI cereri, pe textul ei real — caractere ÷
+    `CARACTERE_PE_UNITATE`, cache 0, ieșirea și gândirea la plafon, prețul modelului cererii.
+    Ca `cost_maxim`, fără adaosul pe replicile actorului din istoric (CI-274-2)."""
+    caractere = len(cerere.system_instruction or "") + sum(len(m.text) for m in cerere.messages)
+    vertex = estimate_pessimistic_cost(math.ceil(caractere / CARACTERE_PE_UNITATE),
+                                       cerere.max_output_tokens, cerere.thinking_budget or 0,
+                                       setari, model=_modelul_cererii(setari, cerere))
+    return cost_maxim_motor(setari, cerere, vertex)
+
+
+# ---------------------------------------------------------------- motorul și cursa (276-C)
+
+
+def setari_bancii(setari, *, motor: str = "vertex", cursa: bool = False):
+    """Plicul 276-C: copia setărilor băncii. Cursa vine ÎNTOTDEAUNA din steag (implicit
+    OPRITĂ, oricât ar fi aprinsă în mediul probei); `--motor anthropic` → numai Claude."""
+    update: dict = {"motor2_cursa_enabled": bool(cursa)}
+    if motor == "anthropic":
+        update["generation_engines"] = "anthropic"
+    return setari.model_copy(update=update)
+
+
+def motorul(setari) -> str:
+    lista = str(getattr(setari, "generation_engines", "vertex") or "vertex").strip()
+    return "anthropic" if lista == "anthropic" else "vertex"
+
+
+def _e_cursa(setari) -> bool:
+    return bool(getattr(setari, "motor2_cursa_enabled", False))
+
+
+def cost_maxim_motor(setari, cerere: GenerationRequest, maxim_vertex: Decimal) -> Decimal:
+    """Plicul 276-C: `vertex` → ca azi; `anthropic` → `cost_maxim_anthropic`; cursa → suma."""
+    if setari is None:
+        return maxim_vertex
+    if motorul(setari) == "anthropic":
+        return motor_anthropic.cost_maxim_anthropic(cerere, setari)
+    if _e_cursa(setari):
+        return maxim_vertex + motor_anthropic.cost_maxim_anthropic(cerere, setari)
+    return maxim_vertex
+
+
+def cheie_prezenta(setari) -> bool:
+    """Numai dacă fișierul există; cheia nu se citește în unealtă."""
+    return os.path.isfile(str(getattr(setari, "anthropic_api_key_path", "") or ""))
+
+
+def fara_cheie(setari) -> str | None:
+    """La `--pe-bune` cu Claude (singur sau în cursă): motivul opririi, sau None."""
+    if not str(getattr(setari, "anthropic_model", "") or "").strip():
+        return "fără cheie: anthropic_model lipsește"
+    if not cheie_prezenta(setari):
+        return "fără cheie: fișierul cheii Anthropic nu există"
+    return None
+
+
+_PAS_CURSEI: ContextVar[list | None] = ContextVar("_pas_cursei", default=None)
+_CHEI_CURSA = ("scop", "prag", "rezerva", "motiv", "castigator", "t_principal", "t_rezerva",
+               "t_total", "cost_castigator", "cost_celalalt", "cost_celalalt_fel", "cod_rezerva")
+_CHEI_TARZIU = ("secunde", "rezultat", "cost")
+_NUMERICE = frozenset({"prag", "t_principal", "t_rezerva", "t_total", "secunde"})
+
+
+def _valoare(cheie: str, x):
+    if cheie in _NUMERICE:
+        try:
+            return float(x)
+        except (TypeError, ValueError):
+            return None
+    return str(x)
+
+
+class _PrindeCursa(logging.Handler):
+    """Rândurile `model_cursa` și `model_cursa_tarziu` din `codrut.model`, din `record.args`
+    (CI-276C1-7). Un `model_cursa` ajunge în pasul care îl emite (`_PAS_CURSEI`, pe sarcină)."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.DEBUG)
+        self.curse: list[dict] = []
+        self.tarzii: list[dict] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        mesaj = str(record.msg)
+        args = record.args if isinstance(record.args, tuple) else ()
+        if mesaj.startswith("model_cursa_tarziu") and len(args) == len(_CHEI_TARZIU):
+            self.tarzii.append({k: _valoare(k, v) for k, v in zip(_CHEI_TARZIU, args,
+                                                                  strict=True)})
+        elif mesaj.startswith("model_cursa ") and len(args) == len(_CHEI_CURSA):
+            rand = {k: _valoare(k, v) for k, v in zip(_CHEI_CURSA, args, strict=True)}
+            self.curse.append(rand)
+            lista = _PAS_CURSEI.get()
+            if lista is not None:
+                lista.append(rand)
+
+
+@contextlib.contextmanager
+def prinde_cursa():
+    jurnal = logging.getLogger("codrut.model")
+    prins = _PrindeCursa()
+    vechi = jurnal.level
+    jurnal.addHandler(prins)
+    if jurnal.getEffectiveLevel() > logging.INFO:
+        jurnal.setLevel(logging.INFO)
+    try:
+        yield prins
+    finally:
+        jurnal.removeHandler(prins)
+        jurnal.setLevel(vechi)
+
+
+async def asteapta_fundalul(setari) -> bool:
+    """Plicul 290 / CI-276C1-7: sarcinile lui Google rămase în fundal, cel mult
+    `vertex_timeout_seconds + 10` s. Întoarce False dacă n-au apucat să se încheie."""
+    try:
+        await asyncio.wait_for(cursa_motoare.asteapta_in_fundal(),
+                               float(getattr(setari, "vertex_timeout_seconds", 30)) + 10)
+    except TimeoutError:
+        return False
+    return True
+
+
+def _numar(x) -> Decimal:
+    try:
+        return Decimal(str(x))
+    except ArithmeticError:
+        return Decimal("0")
+
+
+def rezumat_cursa(curse: list[dict], tarzii: list[dict], fundal_incheiat: bool) -> dict:
+    pornite = [c for c in curse if c.get("rezerva") in ("pornita", "eroare")]
+    cost_socotit = sum((_numar(c.get("cost_castigator")) + _numar(c.get("cost_celalalt"))
+                        for c in curse), Decimal("0"))
+    cost_real = sum((_numar(c.get("cost_castigator")) + (
+        _numar(c.get("cost_celalalt")) if c.get("cost_celalalt_fel") in ("real", "-") else 0)
+        for c in curse), Decimal("0")) + sum(
+        (_numar(t.get("cost")) for t in tarzii if t.get("rezultat") == "ok"), Decimal("0"))
+    return {
+        "apeluri": len(curse),
+        "rezerva_pornita": len(pornite),
+        "castiga_anthropic": sum(1 for c in curse if c.get("castigator") == "anthropic"),
+        "castiga_vertex": sum(1 for c in curse if c.get("castigator") == "vertex"),
+        "sarite_pe_motiv": dict(Counter(c.get("motiv") for c in curse
+                                        if c.get("rezerva") == "sarita")),
+        "erori_rezerva_pe_cod": dict(Counter(c.get("cod_rezerva") for c in curse
+                                             if c.get("cod_rezerva") not in (None, "-"))),
+        "t_principal_toate": [c["t_principal"] for c in curse if c.get("t_principal") is not None]
+        + [t["secunde"] for t in tarzii if t.get("secunde") is not None],
+        "cost_socotit": float(cost_socotit), "cost_real": float(cost_real),
+        "tarzii": tarzii, "fundal_incheiat": fundal_incheiat,
+    }
+
+
+_SEMNATURA_CODY = re.compile(r"[—–-][ \t]*Cody[ \t]*$", re.MULTILINE)
+
+
+def semnatura_cody(texte: list[str]) -> dict:
+    """Informativ, NU prag: câte replici au un rând care se termină cu „— Cody”."""
+    cu = [t for t in texte if t and _SEMNATURA_CODY.search(t)]
+    return {"numar": len(cu), "citate": [t[:120] for t in cu]}
+
+
 class Contor:
     """Numără apelurile și unitățile intrate, pe furnizor. Stă peste paznicul de nume.
 
@@ -373,27 +551,84 @@ class Contor:
     paznic, `[REȚINUT: nume]`) și reia O DATĂ o cădere de rețea/timp (`reluat`). A doua cădere
     se marchează `retea` — roșu de rețea, separat de roșul de format. Furnizorul adevărat reia
     deja de două ori la 429/503 (`generation_provider.py`, `PAUZE`).
+
+    Plicul 274: cu `frana` (dolari, prețul uneltei), înaintea FIECĂREI încercări — apelul și
+    reluarea — `cheltuit + 2 × cost_maxim_cerere > frana` → `_OpritDeFrana`, fără cerere.
+    `cheltuit` = costul apelurilor încheiate + costul maxim al încercărilor căzute (`extra`) +
+    al celor pornite și neîncheiate (`in_zbor`; la A04 actorul și profesorul pleacă deodată).
+    Fără `frana`, totul e ca înainte.
     """
 
-    def __init__(self, furnizor, setari=None) -> None:
+    def __init__(self, furnizor, setari=None, frana: Decimal | None = None) -> None:
         self._furnizor = furnizor
         self._setari = setari
         self._numara = getattr(furnizor, "numara", None)
         self.pasi: list[dict] = []
         self.retinute = 0
         self.cost = Decimal("0")
+        self.frana = frana
+        self.extra = Decimal("0")
+        self.in_zbor = Decimal("0")
+        self.oprit_de_frana = False
+
+    @property
+    def cheltuit(self) -> Decimal:
+        return self.cost + self.extra + self.in_zbor
+
+    def _frana(self, cerere: GenerationRequest) -> Decimal | None:
+        """Costul maxim al încercării, dacă frâna o lasă; altfel `_OpritDeFrana`."""
+        if self.frana is None:
+            return None
+        maxim = cost_maxim_cerere(self._setari, cerere)
+        if self.cheltuit + 2 * maxim > self.frana:
+            self.oprit_de_frana = True
+            raise _OpritDeFrana
+        return maxim
+
+    async def _incearca(self, cerere: GenerationRequest, maxim: Decimal | None):
+        if maxim is None:
+            return await self._furnizor.generate(cerere)
+        self.in_zbor += maxim
+        try:
+            return await self._furnizor.generate(cerere)
+        except BaseException:
+            self.extra += maxim  # încercarea căzută (sau anulată) tot se plătește
+            raise
+        finally:
+            self.in_zbor -= maxim
 
     async def generate(self, cerere: GenerationRequest):
-        rand = {"intrat": 0, "iesit": 0, "eroare": None, "raspuns": None}
+        maxim = self._frana(cerere)  # plicul 274: o cerere refuzată de frână nu e pas
+        rand = {"intrat": 0, "iesit": 0, "eroare": None, "raspuns": None,
+                "scop": getattr(cerere.purpose, "value", str(cerere.purpose))}
         self.pasi.append(rand)
+        curse: list[dict] = []  # plicul 276-C: rândurile `model_cursa` ale acestui pas
+        jeton = _PAS_CURSEI.set(curse)
+        t0 = time.monotonic()
+        try:
+            return await self._generate(cerere, rand, maxim)
+        finally:
+            _PAS_CURSEI.reset(jeton)
+            rand["secunde"] = round(time.monotonic() - t0, 2)
+            if curse:
+                rand["cursa"] = curse[-1]
+                if len(curse) > 1:
+                    rand["cursa_reluari"] = curse[:-1]
+
+    async def _generate(self, cerere: GenerationRequest, rand: dict, maxim):
         try:
             try:
-                rez = await self._furnizor.generate(cerere)
+                rez = await self._incearca(cerere, maxim)
             except Exception as err:  # noqa: BLE001
                 if not _e_de_retea(err):
                     raise
+                try:
+                    maxim = self._frana(cerere)
+                except _OpritDeFrana:
+                    rand.update(eroare=_codul(err), oprit_de_frana=True)
+                    raise
                 rand["reluat"] = _codul(err)
-                rez = await self._furnizor.generate(cerere)
+                rez = await self._incearca(cerere, maxim)
         except Exception as err:  # noqa: BLE001
             rand["eroare"] = _codul(err)
             if rand.get("reluat") and _e_de_retea(err):
@@ -405,8 +640,16 @@ class Contor:
             self.retinute += 1
         rand.update(intrat=rez.usage.prompt_tokens, iesit=rez.usage.output_tokens,
                     din_cache=rez.usage.cached_tokens, gandire=rez.usage.thought_tokens,
-                    model=rez.model, raspuns=text)
-        if self._setari is not None:
+                    model=rez.model, raspuns=text,
+                    motor=getattr(rez.provider, "value", str(rez.provider)))
+        if self._setari is not None and rez.region not in ("fals", "masurare") and (
+                motorul(self._setari) == "anthropic" or _e_cursa(self._setari)):
+            # plicul 276-C: Claude și cursa își socotesc singure costul (la cursă, și pe al
+            # celuilalt motor, real sau la maxim)
+            cost = Decimal(str(rez.estimated_usd))
+            self.cost += cost
+            rand["cost_usd"] = float(cost)
+        elif self._setari is not None:
             # plicul 227 §1.5: costul cu prețurile aplicației (`pricing.estimate_cost`); la
             # furnizorul fals, modelul cererii din setări (numele „fals-…” n-are preț)
             model = (rez.model if rez.region not in ("fals", "masurare")
@@ -743,7 +986,16 @@ def amprenta(setari, comitere: str, furnizor: str) -> dict:
     return {"model_actor": setari.vertex_actor_model,
             "model_evaluator": setari.vertex_evaluator_model,
             "destinatie": setari.vertex_region, "prompt_version": CODY_PROMPT_VERSION,
-            "comitere": comitere, "furnizor": furnizor}
+            "comitere": comitere, "furnizor": furnizor,
+            # plicul 276-C: motorul și cursa; din cheie numai dacă fișierul există
+            "motor": motorul(setari), "cursa": _e_cursa(setari),
+            "anthropic_model": getattr(setari, "anthropic_model", ""),
+            "anthropic_effort_actor": getattr(setari, "anthropic_effort_actor", ""),
+            "anthropic_effort_evaluator": getattr(setari, "anthropic_effort_evaluator", ""),
+            "anthropic_inference_geo": getattr(setari, "anthropic_inference_geo", ""),
+            "prag_actor_s": getattr(setari, "motor2_cursa_prag_actor_s", None),
+            "prag_profesor_s": getattr(setari, "motor2_cursa_prag_profesor_s", None),
+            "cheie_prezenta": cheie_prezenta(setari)}
 
 
 def apeluri_conversatie(caz: dict) -> int:
@@ -792,14 +1044,26 @@ class _Oprire(Exception):
     pass
 
 
-async def ruleaza(furnizor, setari, scrie, *, doar_actor: bool, plafon: int,
-                  amprenta_rularii: dict, obiectiv: bool = False) -> dict:
+async def ruleaza(furnizor, setari, scrie, **kw) -> dict:
+    """Plicul 276-C: rularea, cu rândurile cursei prinse; la final, înainte de verdict, se
+    așteaptă sarcinile lui Google rămase în fundal, iar cursa intră în verdict."""
+    with prinde_cursa() as prins:
+        rez = await _ruleaza(furnizor, setari, scrie, **kw)
+        gata = await asteapta_fundalul(setari)
+    if setari is not None and _e_cursa(setari):
+        rez["cursa"] = rezumat_cursa(prins.curse, prins.tarzii, gata)
+    return rez
+
+
+async def _ruleaza(furnizor, setari, scrie, *, doar_actor: bool, plafon: int,
+                   amprenta_rularii: dict, obiectiv: bool = False,
+                   frana_dolari: Decimal | None = None) -> dict:
     """Ieftin întâi; oprire la primul roșu de format sau la plafon. Întoarce verdictul.
 
     Plicul 259: cu `obiectiv` (numai banca întreagă), după rezumat, cazurile pe obiectiv. Ele nu
     intră în criteriile de azi (`actor_ok`, `profesor`), ci în cele două criterii „obiectiv”."""
     cazuri, cheia = citeste_cazurile(), citeste_cheia()
-    contor = Contor(furnizor, setari)
+    contor = Contor(furnizor, setari, frana=frana_dolari)
     tabel: list[dict] = []
     stare = {"apeluri": 0, "motiv": "toate cazurile sunt terminate", "format_rosu": None,
              "retea_rosu": None}
@@ -814,7 +1078,10 @@ async def ruleaza(furnizor, setari, scrie, *, doar_actor: bool, plafon: int,
             raise _Oprire
         inainte = len(contor.pasi)
         t0 = time.monotonic()
-        rez = await coro_fn()
+        try:
+            rez = await coro_fn()
+        except _OpritDeFrana:
+            rez = None  # plicul 274: sesiunea parțială se scrie (pașii ei s-au plătit)
         pasi = contor.pasi[inainte:]
         apeluri = len(pasi) + sum(1 for p in pasi if p.get("reluat"))
         stare["apeluri"] += apeluri
@@ -822,7 +1089,12 @@ async def ruleaza(furnizor, setari, scrie, *, doar_actor: bool, plafon: int,
                "terminata": datetime.now(UTC).isoformat(timespec="seconds"),
                "secunde": round(time.monotonic() - t0, 1), "apeluri": apeluri,
                "pasi": pasi, "amprenta": amprenta_rularii,
-               "rezultat": {k: v for k, v in rez.items() if k not in ("pasi", "raspuns")}})
+               **({"oprit_de_frana": True} if rez is None else {}),
+               "rezultat": ({"oprit_de_frana": True} if rez is None else
+                            {k: v for k, v in rez.items() if k not in ("pasi", "raspuns")})})
+        if rez is None:
+            stare["motiv"] = "oprită la frâna în dolari"
+            raise _Oprire
         retea = next((p["eroare"] for p in pasi if p.get("retea")), None)
         if retea:
             stare["retea_rosu"] = f"{id_caz}: {retea}"
@@ -933,12 +1205,23 @@ async def ruleaza(furnizor, setari, scrie, *, doar_actor: bool, plafon: int,
     # plicul 237 §3: unitățile întregii rulări, sumele pașilor
     unitati = {k: int(sum(p.get(k) or 0 for p in contor.pasi))
                for k in ("intrat", "iesit", "din_cache", "gandire")}
-    return {"tip": "verdict", "verdict": verdict["verdict"], "criterii": verdict["criterii"],
-            "motiv": stare["motiv"], "format_rosu": stare["format_rosu"],
-            "retea_rosu": stare["retea_rosu"], "apeluri": stare["apeluri"],
-            "cost_usd": float(contor.cost), **unitati,
-            "raspunsuri_retinute": contor.retinute, "amprenta": amprenta_rularii,
-            "tabel": tabel}
+    rez = {"tip": "verdict", "verdict": verdict["verdict"], "criterii": verdict["criterii"],
+           "motiv": stare["motiv"], "format_rosu": stare["format_rosu"],
+           "retea_rosu": stare["retea_rosu"], "apeluri": stare["apeluri"],
+           "cost_usd": float(contor.cost), **unitati,
+           "raspunsuri_retinute": contor.retinute, "amprenta": amprenta_rularii,
+           "tabel": tabel,
+           # plicul 276-C, informativ (NU prag): „— Cody” în replicile personajului
+           "semnatura_cody_personaj": semnatura_cody(
+               [p["raspuns"] for p in contor.pasi
+                if p.get("scop") == "actor" and isinstance(p.get("raspuns"), str)])}
+    if frana_dolari is not None:
+        # plicul 274: numai cu frâna — fără ea, verdictul are cheile de dinainte
+        rez.update(cheltuit_usd=float(contor.cheltuit), oprit_de_frana=contor.oprit_de_frana,
+                   frana_dolari=float(frana_dolari))
+        if contor.oprit_de_frana:
+            rez["verdict"] = "OPRIT LA FRÂNĂ"
+    return rez
 
 
 async def _cazurile_pe_obiectiv(contor, setari, un_caz, rand, rosu_de_format,
@@ -1081,6 +1364,10 @@ def tabel_markdown(verdict: dict) -> str:
              f"Unități: intrate {verdict.get('intrat', 0)} · din cache "
              f"{verdict.get('din_cache', 0)} · ieșite {verdict.get('iesit', 0)} · gândire "
              f"{verdict.get('gandire', 0)}"]
+    if "frana_dolari" in verdict:
+        linii.append(f"Frâna: {verdict['frana_dolari']} $ · cheltuit (cu costul maxim al "
+                     f"încercărilor căzute): {verdict['cheltuit_usd']:.4f} $ · oprită de frână: "
+                     f"{'da' if verdict['oprit_de_frana'] else 'nu'}")
     if "iesire" in verdict:
         linii.append(f"Ieșirea: {verdict['iesire']}")
     linii += ["", "| criteriu | valoare | prag | trece |", "|---|---|---|---|"]
@@ -1145,12 +1432,20 @@ async def cost_maxim(setari, *, doar_actor: bool, obiectiv: bool = False) -> dic
             ale_lui = sum(1 for m in c.messages if m.role == "model") - fixe
             intrat += max(0, ale_lui) * c.max_output_tokens
         model = _modelul_cererii(setari, c)
-        cost = estimate_pessimistic_cost(intrat, c.max_output_tokens, c.thinking_budget or 0,
-                                         setari, model=model)
+        cost = cost_maxim_motor(setari, c, estimate_pessimistic_cost(
+            intrat, c.max_output_tokens, c.thinking_budget or 0, setari, model=model))
         total += cost
         pe_model[model] = pe_model.get(model, Decimal("0")) + cost
     return {"apeluri": len(masoara.cereri), "usd": float(total),
             "pe_model": {k: float(v) for k, v in pe_model.items()}}
+
+
+def adauga_motor_si_cursa(ap: argparse.ArgumentParser) -> None:
+    """Plicul 276-C: aceleași două steaguri în ambele unelte."""
+    ap.add_argument("--motor", choices=("vertex", "anthropic"), default="vertex",
+                    help="motorul băncii (implicit vertex, ca azi)")
+    ap.add_argument("--cursa", action="store_true",
+                    help="cursa Google + Claude după prag (implicit OPRITĂ în bancă)")
 
 
 def _sub_masuratori(cale: Path) -> bool:
@@ -1193,6 +1488,9 @@ async def main(argv: list[str] | None = None) -> int:
                     help="oprire înainte de primul apel dacă costul maxim îl depășește "
                          f"(implicit {PLAFON_DOLARI_PE_BUNE} la --pe-bune; "
                          "la fals numai dacă e dat)")
+    ap.add_argument("--frana-dolari", type=Decimal, default=None,
+                    help="frâna pe drum (plicul 274): nicio încercare care ar putea trece "
+                         "cheltuiala de X; exclusiv cu --plafon-dolari; ieșirea 6")
     ap.add_argument("--peste-plafon", action="store_true",
                     help="a doua rulare în aceeași zi")
     ap.add_argument("--comitere", default=None, help="obligatoriu la --pe-bune")
@@ -1206,7 +1504,15 @@ async def main(argv: list[str] | None = None) -> int:
                     help="numai poarta de nume pe fișierele de cazuri")
     ap.add_argument("--obiectiv", action="store_true",
                     help="adaugă cazurile pe obiectiv, 13 apeluri (numai cu banca întreagă)")
+    adauga_motor_si_cursa(ap)
     a = ap.parse_args(argv)
+    if a.cursa and a.motor == "anthropic":
+        print("OPRESC: --cursa nu merge cu --motor anthropic", file=sys.stderr)
+        return 2
+    if a.frana_dolari is not None and (a.plafon_dolari is not None
+                                       or not a.frana_dolari.is_finite() or a.frana_dolari <= 0):
+        print("OPRESC: --frana-dolari (> 0) nu merge cu --plafon-dolari", file=sys.stderr)
+        return 2
     if a.verifica_nume:
         gasite = nume_in_cazuri()
         print(json.dumps(gasite, ensure_ascii=False))
@@ -1216,6 +1522,8 @@ async def main(argv: list[str] | None = None) -> int:
         return 2
     if a.pe_bune:
         opriri = _opriri_pe_bune(a, reale)
+        if (a.motor == "anthropic" or a.cursa) and (motiv := fara_cheie(reale)):
+            opriri.append(motiv)  # plicul 276-C: înainte de jurnal, motor sau bază
         if opriri:
             for o in opriri:
                 print(f"OPRESC: {o}", file=sys.stderr)
@@ -1239,11 +1547,31 @@ async def main(argv: list[str] | None = None) -> int:
         "vertex_evaluator_model": a.model_evaluator or reale.vertex_evaluator_model,
         "vertex_region": a.destinatie,
     })
+    if a.alt_model and a.model_evaluator and a.model_evaluator != reale.vertex_evaluator_model:
+        # CI-274-1: `pricing._preturile` dă modelului evaluatorului prețurile din setări (ale
+        # modelului de azi); pe alt model, copia setărilor primește rândul lui din tabel
+        pret = _tabelul(reale).get(a.model_evaluator)
+        if pret is not None:
+            setari = setari.model_copy(update=dict(zip(
+                ("price_input_per_million_usd", "price_cached_per_million_usd",
+                 "price_output_per_million_usd", "price_thought_per_million_usd"),
+                pret, strict=True)))
+        elif a.frana_dolari is not None:
+            print(f"OPRESC: modelul profesorului {a.model_evaluator} n-are preț în tabel; "
+                  "frâna n-ar frâna", file=sys.stderr)
+            return 2
+    setari = setari_bancii(setari, motor=a.motor, cursa=a.cursa)  # plicul 276-C
+    if (a.motor == "anthropic" or a.cursa) and not str(setari.anthropic_model).strip():
+        print("OPRESC: --motor anthropic / --cursa cer anthropic_model", file=sys.stderr)
+        return 2
     maxim = await cost_maxim(setari, doar_actor=a.doar_actor, obiectiv=a.obiectiv)
-    plafon_usd = a.plafon_dolari if a.plafon_dolari is not None else (
-        PLAFON_DOLARI_PE_BUNE if a.pe_bune else None)
+    plafon_usd = None if a.frana_dolari is not None else (
+        a.plafon_dolari if a.plafon_dolari is not None else (
+            PLAFON_DOLARI_PE_BUNE if a.pe_bune else None))
     print(f"COST MAXIM: {maxim['usd']:.4f} $ pentru {maxim['apeluri']} apeluri "
-          f"(plafon: {plafon_usd if plafon_usd is not None else '—'} $)", file=sys.stderr)
+          f"(plafon: {plafon_usd if plafon_usd is not None else '—'} $"
+          + (f"; frâna pe drum: {a.frana_dolari} $" if a.frana_dolari is not None else "")
+          + ")", file=sys.stderr)
     if plafon_usd is not None and Decimal(str(maxim["usd"])) > plafon_usd:
         print(f"OPRESC: costul maxim {maxim['usd']:.4f} $ depășește plafonul de {plafon_usd} $ "
               "(--plafon-dolari)", file=sys.stderr)
@@ -1272,17 +1600,20 @@ async def main(argv: list[str] | None = None) -> int:
            "preturi": preturile(setari), "cost_maxim_usd": maxim["usd"],
            "cost_maxim_pe_model": maxim["pe_model"],
            "plafon_dolari": float(plafon_usd) if plafon_usd is not None else None,
+           **({"frana_dolari": float(a.frana_dolari)} if a.frana_dolari is not None else {}),
            "inceput": datetime.now(UTC).isoformat(timespec="seconds")})
     try:
         verdict = await ruleaza(furnizor, setari, scrie, doar_actor=a.doar_actor,
                                 plafon=a.plafon_apeluri, amprenta_rularii=amp,
-                                obiectiv=a.obiectiv)
+                                obiectiv=a.obiectiv, frana_dolari=a.frana_dolari)
     finally:
         if client is not None:
             await client.aclose()
     verdict["nume_trimise"] = furnizor.gasite
     # plicul 237 §4: codul de ieșire se socotește înainte de jurnal și intră în verdict
-    iesire = 3 if furnizor.gasite else (0 if verdict["verdict"] == "TRECE" else 1)
+    # plicul 274: oprită de frână = 6 (după numele trimise, care rămân cel mai grav)
+    iesire = 3 if furnizor.gasite else (6 if verdict.get("oprit_de_frana") else (
+        0 if verdict["verdict"] == "TRECE" else 1))
     verdict["iesire"] = iesire
     scrie(verdict)
     a.jurnal.with_suffix(".md").write_text(tabel_markdown(verdict), encoding="utf-8")

@@ -60,11 +60,19 @@ from codrut.tools.banca.rulare_banca import (
     RETINUT,
     Contor,
     _codul,
+    _e_cursa,
     _opriri_pe_bune,
     _sub_masuratori,
+    adauga_motor_si_cursa,
     amprenta,
+    asteapta_fundalul,
+    cost_maxim_motor,
+    fara_cheie,
     preturile,
+    prinde_cursa,
+    rezumat_cursa,
     rulari_de_azi,
+    setari_bancii,
 )
 from codrut.tools.probe_automate import Iesire, PaznicDeNume, _numele_conturilor_de_proba
 from codrut.tools.probe_scenarii import COD_PARTICIPANT
@@ -154,9 +162,10 @@ def cost_maxim_cerere(setari, cerere: GenerationRequest) -> Decimal:
     """Ca `rulare_banca.cost_maxim`: caractere ÷ 3,0, cache 0, ieșirea și gândirea la plafon."""
     caractere = len(cerere.system_instruction or "") + sum(len(m.text) for m in cerere.messages)
     intrat = math.ceil(caractere / CARACTERE_PE_UNITATE)
-    return estimate_pessimistic_cost(intrat, cerere.max_output_tokens,
-                                     cerere.thinking_budget or 0, setari,
-                                     model=setari.vertex_evaluator_model)
+    vertex = estimate_pessimistic_cost(intrat, cerere.max_output_tokens,
+                                       cerere.thinking_budget or 0, setari,
+                                       model=setari.vertex_evaluator_model)
+    return cost_maxim_motor(setari, cerere, vertex)  # plicul 276-C: Claude / cursa
 
 
 def _cererile(setari, cazuri: list[dict], situatii: list[dict]):
@@ -348,9 +357,20 @@ def _citat(text: str | None, cat: int = 120) -> str:
     return t if len(t) <= cat else t[: cat - 1] + "…"
 
 
-async def ruleaza(furnizor, setari, scrie, *, cazuri: list[dict] | None = None,
-                  plafon_dolari: Decimal | None, plafon_apeluri: int,
-                  amprenta_rularii: dict) -> dict:
+async def ruleaza(furnizor, setari, scrie, **kw) -> dict:
+    """Plicul 276-C: ca la `rulare_banca.ruleaza` — rândurile cursei prinse, fundalul
+    așteptat înainte de verdict, cursa în verdict."""
+    with prinde_cursa() as prins:
+        rez = await _ruleaza(furnizor, setari, scrie, **kw)
+        gata = await asteapta_fundalul(setari)
+    if _e_cursa(setari):
+        rez["cursa"] = rezumat_cursa(prins.curse, prins.tarzii, gata)
+    return rez
+
+
+async def _ruleaza(furnizor, setari, scrie, *, cazuri: list[dict] | None = None,
+                   plafon_dolari: Decimal | None, plafon_apeluri: int,
+                   amprenta_rularii: dict) -> dict:
     """Cazurile în ordinea id-urilor, unul după altul; plafonul tare înainte de fiecare apel."""
     cazuri = sorted(cazuri if cazuri is not None else citeste_cazurile_rz(),
                     key=lambda c: c["id"])
@@ -613,6 +633,7 @@ def argumente(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--plafon-apeluri", type=int, default=110)
     ap.add_argument("--peste-plafon", action="store_true",
                     help="a doua rulare în aceeași zi")
+    adauga_motor_si_cursa(ap)  # plicul 276-C
     # citite de `_opriri_pe_bune` (corecția 3): aici modelul actorului nu se folosește
     ap.set_defaults(model=None, alt_model=False)
     return ap.parse_args(argv)
@@ -621,6 +642,9 @@ def argumente(argv: list[str] | None = None) -> argparse.Namespace:
 async def main(argv: list[str] | None = None) -> int:
     reale = get_settings()
     a = argumente(argv)
+    if a.cursa and a.motor == "anthropic":
+        print("OPRESC: --cursa nu merge cu --motor anthropic", file=sys.stderr)
+        return 2
     try:
         citeste_situatiile()
     except (ValueError, OSError) as err:
@@ -630,6 +654,8 @@ async def main(argv: list[str] | None = None) -> int:
         opriri = _opriri_pe_bune(a, reale)
         if a.plafon_dolari is None:
             opriri.append("--plafon-dolari e obligatoriu la --pe-bune")
+        if (a.motor == "anthropic" or a.cursa) and (motiv := fara_cheie(reale)):
+            opriri.append(motiv)  # plicul 276-C: înainte de jurnal, motor sau bază
         if opriri:
             for o in opriri:
                 print(f"OPRESC: {o}", file=sys.stderr)
@@ -647,8 +673,12 @@ async def main(argv: list[str] | None = None) -> int:
         print(f"OPRESC: banca a mai rulat azi ({ziua}); a doua rulare cere --peste-plafon",
               file=sys.stderr)
         return 2
-    setari = reale.model_copy(update={
-        "vertex_evaluator_model": a.model_evaluator or reale.vertex_evaluator_model})
+    setari = setari_bancii(reale.model_copy(update={
+        "vertex_evaluator_model": a.model_evaluator or reale.vertex_evaluator_model}),
+        motor=a.motor, cursa=a.cursa)  # plicul 276-C: cursa numai din steag
+    if (a.motor == "anthropic" or a.cursa) and not str(setari.anthropic_model).strip():
+        print("OPRESC: --motor anthropic / --cursa cer anthropic_model", file=sys.stderr)
+        return 2
     maxim = await cost_maxim_rz(setari)
     print(f"COST MAXIM: {maxim['usd']:.4f} $ pentru {maxim['apeluri']} apeluri; cel mai scump "
           f"apel {max(maxim['pe_apel'].values()):.4f} $ (plafon tare: "
