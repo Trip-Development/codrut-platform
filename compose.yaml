@@ -140,10 +140,10 @@ services:
       start_period: 15s
 
   db:
-    # Plicul 302: versiunea fixă a bazei (cea care rula pe probă la 2026-12-16), cu amprenta
-    # imaginii. Eticheta mobilă (17-bookworm) lăsa orice punere să schimbe baza pe nevăzute.
-    # Se schimbă numai printr-un plic care spune ce versiune și de ce.
-    image: postgres:17.12-bookworm@sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85
+    # Plicul 306: aceeași versiune și aceeași imagine ca baza de pe live (PostgreSQL 17.11, citită
+    # la P66, 18.12). Live e referința: proba urmează live, nu invers. Eticheta mobilă nu mai are voie.
+    # Se schimbă numai printr-un plic care citește întâi live și spune ce versiune și de ce.
+    image: postgres:17.11-bookworm@sha256:051f7b7b3abdd564d5d1bd1e8c4b9c1b6e77087d1dd22020ede611c096a272e0
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-codrut}
       POSTGRES_USER: ${POSTGRES_USER:-codrut}

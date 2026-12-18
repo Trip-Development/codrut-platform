@@ -2,6 +2,8 @@
 
 Eticheta mobilă (17-bookworm) lăsa orice punere să schimbe baza pe nevăzute. O versiune nouă se pune
 numai printr-un plic care schimbă, pe față, rândul din ambele fișiere.
+
+Plicul 306: proba urmează live (PostgreSQL 17.11, citită la P66); c6 cere exact imaginea de pe live.
 """
 
 import re
@@ -13,6 +15,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 LIVE = PROJECT_ROOT / "compose.yaml"
 PROBA = PROJECT_ROOT / "infra" / "test" / "compose.test.yaml"
 FORMA = re.compile(r"^postgres:17\.\d+-bookworm@sha256:[0-9a-f]{64}$")
+# Citită pe live la P66, 18.12; live e referința — [302-postgres]; se schimbă numai printr-un plic
+# care spune ce versiune și de ce, după o citire pe live.
+IMAGINEA_DE_PE_LIVE = (
+    "postgres:17.11-bookworm"
+    "@sha256:051f7b7b3abdd564d5d1bd1e8c4b9c1b6e77087d1dd22020ede611c096a272e0"
+)
 
 
 def _serviciile(cale: Path) -> dict:
@@ -47,3 +55,8 @@ def test_c5_nicio_alta_baza_postgres_in_cele_doua_fisiere():
             if "postgres" in str(serviciu.get("image", "")).split("@")[0]
         }
         assert gasite == asteptat, f"{cale.name}: {gasite}"
+
+
+def test_c6_baza_e_exact_imaginea_de_pe_live():
+    assert _serviciile(LIVE)["db"]["image"] == IMAGINEA_DE_PE_LIVE
+    assert _serviciile(PROBA)["testdb"]["image"] == IMAGINEA_DE_PE_LIVE
