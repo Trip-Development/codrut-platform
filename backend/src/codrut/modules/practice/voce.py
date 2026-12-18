@@ -548,5 +548,13 @@ async def _pregateste(
 
 async def asteapta_pregatirile() -> None:
     """Așteaptă pregătirile în lucru — pentru teste și T2 (ca `asteapta_notele`)."""
-    while _PREGATIRI:
+    # plicul 290: numai sarcinile nefinalizate din bucla curentă (ca la 288); altfel bucla
+    # nu se oprește când rămâne o sarcină de la o buclă închisă.
+    bucla = asyncio.get_running_loop()
+    while True:
+        for sarcina in list(_PREGATIRI):
+            if sarcina.done() or sarcina.get_loop() is not bucla:
+                _PREGATIRI.discard(sarcina)
+        if not _PREGATIRI:
+            return
         await asyncio.gather(*list(_PREGATIRI), return_exceptions=True)

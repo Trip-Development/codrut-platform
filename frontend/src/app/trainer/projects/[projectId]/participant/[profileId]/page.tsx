@@ -3,8 +3,11 @@ import { ArrowLeftIcon, BookOpenIcon } from "lucide-react";
 
 import { getPracticePerson } from "@/api/practice";
 import { getServerApiRequestOptions } from "@/api/server-request";
+import { getRezultateleTestului } from "@/api/test-cunostinte";
 import { Card } from "@/components/ui/card";
 import { CULOARE_NIVEL, culoareNivel } from "@/lib/culori-nivel";
+import { TEXTE_TEST } from "../../settings/texte-test";
+import { ScorurileOmului, scorulOmului } from "../../TestulDeCunostinteBloc";
 import { TrainerNotesPanel } from "./TrainerNotesPanel";
 
 /**
@@ -12,7 +15,7 @@ import { TrainerNotesPanel } from "./TrainerNotesPanel";
  *
  * Portat din `app/admin/projects/[projectId]/participant/[userId]/page.tsx`
  * (462 rd.), citit întreg înainte. Două secțiuni mari, cu înțelesuri diferite,
- * exact ca în vechi: ce ȘTIE omul (teorie, Test IN ↔ Test OUT) și ce FACE
+ * exact ca în vechi: ce ȘTIE omul (testul de cunoștințe, plicul 282-B) și ce FACE
  * (practică aplicată, evidence acumulat din sesiuni).
  *
  * Butonul „Vezi raport" duce la ecranul 3, care nu e construit încă — de aceea
@@ -28,7 +31,10 @@ export default async function ProjectParticipantPage({
     params,
     getServerApiRequestOptions(),
   ]);
-  const p = await getPracticePerson(projectId, profileId, requestOptions);
+  const [p, rezultate] = await Promise.all([
+    getPracticePerson(projectId, profileId, requestOptions),
+    getRezultateleTestului(projectId, requestOptions),
+  ]);
   const basePath = `/trainer/projects/${projectId}`;
 
   if (!p) {
@@ -47,7 +53,7 @@ export default async function ProjectParticipantPage({
     );
   }
 
-  const areTeorie = p.theory.some((t) => t.testIn !== null || t.testOut !== null);
+  const cuSase = Boolean(rezultate?.grup.some((g) => g.moment === "sase_saptamani"));
 
   return (
     <div className="flex flex-col gap-5">
@@ -80,52 +86,23 @@ export default async function ProjectParticipantPage({
 
       {/* ── cele patru cifre ── */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Cifra eticheta="Test IN" nota="teorie" valoare={p.testInAverage} />
+        <Cifra eticheta={TEXTE_TEST.TB3} valoare={scorulOmului(rezultate, profileId, "inainte")} brut />
         <Cifra eticheta="Progres acumulat" valoare={p.progressAverage} accent />
-        <Cifra eticheta="Test OUT" nota="teorie" valoare={p.testOutAverage} />
+        <Cifra eticheta={TEXTE_TEST.TB4} valoare={scorulOmului(rezultate, profileId, "dupa")} brut />
         <Cifra eticheta="Sesiuni practice" valoare={p.sessionsCount} brut />
+        {cuSase ? (
+          <Cifra
+            eticheta={TEXTE_TEST.TB5}
+            valoare={scorulOmului(rezultate, profileId, "sase_saptamani")}
+            brut
+          />
+        ) : null}
       </div>
 
-      {/* ── Cunoștințe teoretice ── */}
-      <Card className="p-5">
-        <h3 className="text-base font-semibold text-foreground">
-          Cunoștințe teoretice{" "}
-          <span className="text-xs font-normal text-muted-foreground">
-            — Test IN ↔ Test OUT
-          </span>
-        </h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Măsoară ce <em>știe</em> participantul în teorie. Test IN = baseline la start,
-          Test OUT = la final. Δ pozitiv = a învățat lucruri noi.
-        </p>
-        {!areTeorie ? (
-          <p className="mt-4 text-sm text-muted-foreground">
-            Încă niciun test dat. Testul de intrare e primul lucru după ce își face contul.
-          </p>
-        ) : (
-          <ul className="mt-4 flex flex-col gap-2">
-            {p.theory.map((t) => (
-              <li key={t.name} className="flex items-center gap-3 text-sm">
-                <span className="flex-1 text-foreground">{t.name}</span>
-                <span className="w-20 text-right text-xs text-muted-foreground">
-                  IN: <strong className="text-foreground">{t.testIn !== null ? `${t.testIn}%` : "—"}</strong>
-                </span>
-                <span className="w-24 text-right text-xs text-muted-foreground">
-                  OUT: <strong style={{ color: t.testOut !== null ? "var(--success-ink)" : undefined }}>
-                    {t.testOut !== null ? `${t.testOut}%` : "—"}
-                  </strong>
-                </span>
-                <span
-                  className="w-14 text-right text-xs font-bold"
-                  style={{ color: t.delta === null ? undefined : t.delta >= 0 ? "var(--success-ink)" : "var(--danger-ink)" }}
-                >
-                  {t.delta === null ? "—" : t.delta >= 0 ? `+${t.delta}` : `${t.delta}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      {/* ── testul de cunoștințe (plicul 282-B), în locul secțiunii pe competențe ── */}
+      {rezultate ? (
+        <ScorurileOmului rezultate={rezultate} participantProfileId={profileId} />
+      ) : null}
 
       {/* ── Practică aplicată ── */}
       <Card className="p-5">
@@ -344,7 +321,7 @@ function Cifra({
   brut,
 }: {
   eticheta: string;
-  valoare: number | null;
+  valoare: number | string | null;
   nota?: string;
   accent?: boolean;
   brut?: boolean;

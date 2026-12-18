@@ -18,6 +18,7 @@ import {
 } from "@/api/companies";
 import { getTrainingRoom } from "@/api/practice";
 import { getServerApiRequestOptions } from "@/api/server-request";
+import { getRezultateleTestului } from "@/api/test-cunostinte";
 import { TrainingRoom } from "./TrainingRoom";
 import { InlineFeedback } from "@/components/presentation/inline-feedback";
 import { ProjectStatusBadge, projectTypeLabel } from "@/components/projects/project-display";
@@ -72,7 +73,10 @@ export default async function ProjectOverviewPage({
   // ecranele ei, sectiunile ei. Filele de coaching nu se mai arata.
   // Andrei: „E ca si cum ai intra in alta camera."
   if (isTrainingProject) {
-    const room = await getTrainingRoom(projectId, requestOptions);
+    const [room, rezultate] = await Promise.all([
+      getTrainingRoom(projectId, requestOptions),
+      getRezultateleTestului(projectId, requestOptions),
+    ]);
     if (!room) {
       return (
         <div className="flex flex-col gap-5">
@@ -86,7 +90,7 @@ export default async function ProjectOverviewPage({
         </div>
       );
     }
-    return <TrainingRoom room={room} basePath={basePath} />;
+    return <TrainingRoom room={room} basePath={basePath} rezultate={rezultate} />;
   }
   const workflows: WorkflowStep[] = [
     {

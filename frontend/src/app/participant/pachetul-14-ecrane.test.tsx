@@ -144,7 +144,7 @@ describe("pachetul 14 — ecranele (plicul 166)", () => {
     const radio = screen.getAllByRole("radio") as HTMLInputElement[];
     expect(radio).toHaveLength(PROJECT_TYPE_CHOICES.length);
     expect(radio.some((r) => r.checked)).toBe(false);
-    expect(screen.getByText("Exersare cu Cody. Participanții nu primesc chestionare.")).toBeTruthy();
+    expect(screen.getByText("Exersare cu Cody și chestionarul înainte și după.")).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/Training/));
     expect(ales).toHaveBeenCalledWith("training");
     // un tip vechi, din afara listei, rămâne vizibil și ales

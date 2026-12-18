@@ -97,7 +97,7 @@ async def test_b_doua_citiri_in_aceeasi_zi_dau_aceeasi_situatie() -> None:
         assert unu["situatie"] == doi["situatie"]
         assert unu["din_obiectivul_meu"] is True and unu["motiv"] is None
         assert unu["azi"] is None
-        assert set(unu["situatie"]) == {"id", "text", "obiectiv_nr", "obiectiv_titlu"}
+        assert set(unu["situatie"]) == {"id", "text", "obiectiv_nr", "obiectiv_titlu", "rol_dativ"}
         # după replica de azi, situația de azi e a replicii și `azi` e completat
         await trimite(session, ctx)
         trei = await rz.starea_zilei(

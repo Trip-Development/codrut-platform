@@ -789,6 +789,7 @@ class PracticeDailySituation(TimestampMixin, Base):
 
     Textele vin din `obiective/situatii-comunicare-asertiva.json`, aprobate de Andrei; le încarcă
     migrarea 0073. Fără nume, fără firme.
+    Plicul 286: textele la persoana a doua și rolul le pune migrarea 0082 (…-persoana-2.json).
     """
 
     __tablename__ = "practice_daily_situations"
@@ -810,6 +811,8 @@ class PracticeDailySituation(TimestampMixin, Base):
         Boolean, nullable=False, default=True, server_default=text("true")
     )
     text: Mapped[str] = mapped_column(Text, nullable=False)
+    # plicul 286: cui îi vorbește omul, la dativ („șefului”), pentru întrebarea de pe ecran
+    role_dative: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class PracticeDailyReply(TimestampMixin, Base):
@@ -968,4 +971,79 @@ class PracticeKnowledgeOption(TimestampMixin, Base):
     )
     letter: Mapped[str] = mapped_column(String(1), nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
+    is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
+# Plicul 282-A (C2-P2): bifele omului la testul de cunoștințe. Numai id-ul profilului, niciun
+# nume. Nimic din acestea nu ajunge la model.
+class PracticeKnowledgeSubmission(TimestampMixin, Base):
+    """O trimitere a testului de cunoștințe: un om, un proiect, un moment — plicul 282-A."""
+
+    __tablename__ = "practice_knowledge_submissions"
+    __table_args__ = (
+        UniqueConstraint(
+            "project_id", "participant_profile_id", "moment",
+            name="uq_practice_knowledge_submissions_once",
+        ),
+        CheckConstraint("moment IN ('inainte', 'dupa', 'sase_saptamani')", name="moment"),
+        CheckConstraint("score >= 0 AND score <= question_count", name="score"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("company_projects.id", ondelete="CASCADE", name="fk_pk_submissions_project"),
+        index=True,
+        nullable=False,
+    )
+    participant_profile_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "participant_profiles.id", ondelete="CASCADE", name="fk_pk_submissions_profile"
+        ),
+        index=True,
+        nullable=False,
+    )
+    test_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "practice_knowledge_tests.id", ondelete="RESTRICT", name="fk_pk_submissions_test"
+        ),
+        index=True,
+        nullable=False,
+    )
+    moment: Mapped[str] = mapped_column(String(20), nullable=False)
+    question_count: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    score: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class PracticeKnowledgeAnswer(TimestampMixin, Base):
+    """Literele bifate de om la o întrebare, în ordine alfabetică („b”, „bd”) — plicul 282-A."""
+
+    __tablename__ = "practice_knowledge_answers"
+    __table_args__ = (
+        UniqueConstraint(
+            "submission_id", "question_id", name="uq_practice_knowledge_answers_question"
+        ),
+        CheckConstraint(
+            "letters IN ('a', 'b', 'c', 'd', 'ab', 'ac', 'ad', 'bc', 'bd', 'cd')",
+            name="letters",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    submission_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "practice_knowledge_submissions.id", ondelete="CASCADE",
+            name="fk_pk_answers_submission",
+        ),
+        index=True,
+        nullable=False,
+    )
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "practice_knowledge_questions.id", ondelete="RESTRICT", name="fk_pk_answers_question"
+        ),
+        index=True,
+        nullable=False,
+    )
+    letters: Mapped[str] = mapped_column(String(2), nullable=False)
     is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False)

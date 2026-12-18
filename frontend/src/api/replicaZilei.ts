@@ -7,7 +7,7 @@ import type { RolVoce } from "@/components/voce/adresa-vocii";
 // Plicul 251: replica zilei a omului (L2-P2). Tipurile vin din contractul pus de 236.
 type StareContract = components["schemas"]["PracticeDailyReplyResponse"];
 
-export type SituatiaZilei = { id: string; text: string; obiectivNr: number; obiectivTitlu: string };
+export type SituatiaZilei = { id: string; text: string; obiectivNr: number; obiectivTitlu: string; rolDativ?: string };
 
 export type ReplicaDeAzi = {
   // Plicul 278-A: id-ul replicii (ruta vocii) și bucățile care se pot asculta; `voce` apare
@@ -40,6 +40,7 @@ function stareDinContract(data: StareContract): StareaZilei {
           text: data.situatie.text,
           obiectivNr: data.situatie.obiectiv_nr,
           obiectivTitlu: data.situatie.obiectiv_titlu,
+          rolDativ: data.situatie.rol_dativ ?? undefined,
         }
       : null,
     motiv: data.motiv ?? null,

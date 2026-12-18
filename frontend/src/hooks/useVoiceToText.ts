@@ -35,6 +35,12 @@ export function mesajDeMicrofon(err: unknown): { text: string; pentruOm: boolean
   return { text, pentruOm: false };
 }
 
+/**
+ * Plicul 285: dacă browserul nu trimite `onstop` în atâtea milisecunde de la oprire, semnul
+ * „Se transcrie...” dispare și ecranul se deblochează (înregistrarea aceea se pierde).
+ */
+export const PLAFON_ONSTOP_MS = 5000;
+
 export interface UseVoiceToTextOptions {
   /** Singurul drum al textului: ecranul îl pune în casetă; omul apasă Trimite (plicul 176). */
   onTranscript?: (text: string) => void;
@@ -57,6 +63,11 @@ export function useVoiceToText(options?: UseVoiceToTextOptions) {
   const animFrameRef = useRef<number | null>(null);
   // Plicul 278-B: „renunță” = înregistrarea se aruncă, nu se transcrie, nu pleacă nimic.
   const renuntRef = useRef(false);
+  // Plicul 285: semnul „Se transcrie...” din clipa opririi, nu abia la `onstop`; plasa de 5 s.
+  const asteaptaOnstopRef = useRef(false);
+  const plafonOnstopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // CI-285-2: înregistrarea al cărei `onstop` a venit după plasă nu se mai transcrie.
+  const recorderExpiratRef = useRef<MediaRecorder | null>(null);
 
   // Plicul 174: cât din înregistrare a ascultat ecranul și cât a fost peste pragul vorbirii.
   const masuraRef = useRef({ start: 0, stop: 0, msMasurate: 0, msPestePrag: 0, ultimulCadru: 0 });
@@ -101,6 +112,21 @@ export function useVoiceToText(options?: UseVoiceToTextOptions) {
       animFrameRef.current = null;
     }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      // Plicul 285: semnul pornește ÎNAINTE de stop() (falsurile din teste cheamă `onstop` sincron).
+      if (mediaRecorderRef.current.state === "recording" && !renuntRef.current) {
+        const oprit = mediaRecorderRef.current;
+        asteaptaOnstopRef.current = true;
+        setIsTranscribing(true);
+        if (plafonOnstopRef.current) clearTimeout(plafonOnstopRef.current);
+        plafonOnstopRef.current = setTimeout(() => {
+          plafonOnstopRef.current = null;
+          if (asteaptaOnstopRef.current) {
+            asteaptaOnstopRef.current = false;
+            recorderExpiratRef.current = oprit;
+            setIsTranscribing(false);
+          }
+        }, PLAFON_ONSTOP_MS);
+      }
       mediaRecorderRef.current.stop();
     }
     if (streamRef.current) {
@@ -116,12 +142,18 @@ export function useVoiceToText(options?: UseVoiceToTextOptions) {
   }, [playBeep]);
 
   const handleAudioComplete = useCallback(async (audioBlob: Blob) => {
+    asteaptaOnstopRef.current = false;
+    if (plafonOnstopRef.current) {
+      clearTimeout(plafonOnstopRef.current);
+      plafonOnstopRef.current = null;
+    }
     if (renuntRef.current) {
       renuntRef.current = false;
       setIsTranscribing(false);
       return;
     }
     if (audioBlob.size < 100) {
+      setIsTranscribing(false);
       return;
     }
     // Plicul 174: fără vorbire, clipul nu mai pleacă la transcriere și nu se trimite nimic. Ecranul
@@ -223,6 +255,7 @@ export function useVoiceToText(options?: UseVoiceToTextOptions) {
       };
 
       mediaRecorder.onstop = () => {
+        if (recorderExpiratRef.current === mediaRecorder) return;
         const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
         handleAudioComplete(audioBlob);
       };
@@ -305,6 +338,7 @@ export function useVoiceToText(options?: UseVoiceToTextOptions) {
   useEffect(() => {
     return () => {
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+      if (plafonOnstopRef.current) clearTimeout(plafonOnstopRef.current);
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());

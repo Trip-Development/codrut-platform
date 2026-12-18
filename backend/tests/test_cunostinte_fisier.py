@@ -197,8 +197,14 @@ def _cazul(nume: str) -> bytes:  # noqa: C901 — tabelul refuzurilor, un caz pe
         q[4]["nr"] = 7
     elif nume == "nr in alta ordine":
         q[0]["nr"], q[1]["nr"] = 2, 1
-    elif nume == "3 variante":
+    elif nume == "variante a b d":
+        del q[0]["variante"]["c"]
+    elif nume == "2 variante":
+        del q[0]["variante"]["c"]
         del q[0]["variante"]["d"]
+    elif nume == "corecta in afara variantelor":
+        del q[0]["variante"]["d"]
+        q[0]["corecte"] = ["d"]
     elif nume == "5 variante":
         q[0]["variante"]["e"] = "A cincea."
     elif nume == "variante b a c d":
@@ -268,7 +274,7 @@ def _cazul(nume: str) -> bytes:  # noqa: C901 — tabelul refuzurilor, un caz pe
 
 
 CAZURI = [
-    "9 intrebari", "21 intrebari", "nr cu gol", "nr in alta ordine", "3 variante", "5 variante",
+    "9 intrebari", "21 intrebari", "nr cu gol", "nr in alta ordine", "variante a b d", "5 variante",
     "variante b a c d", "varianta goala", "variante identice", "corecte gol", "corecte 3",
     "corecte e", "corecte a a", "corecte c a", "cheie in plus sus", "cheie in plus la intrebare",
     "fara aprobare", "versiune 0", "versiune sir", "versiune true", "curs cu spatiu si majuscule",
@@ -277,6 +283,8 @@ CAZURI = [
     # CI-279-3 (d)
     "cheie repetata la variante", "cheie repetata sus", "curs cu newline", "nr true",
     "versiune 1.0",
+    # plicul 281
+    "2 variante", "corecta in afara variantelor",
 ]
 
 

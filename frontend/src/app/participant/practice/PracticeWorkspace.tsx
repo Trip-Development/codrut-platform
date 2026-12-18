@@ -36,6 +36,7 @@ import { textPuncteCastigate } from "../texte-177";
 import { LoadingStatus } from "@/components/shell/route-loading";
 import { formatRomanianDateTime } from "@/utils/date-format";
 import { ObiectivulCurent } from "../obiectiv/ObiectivulCurent";
+import { CartonasulTestului } from "../test-cunostinte/CartonasulTestului";
 
 // Replica omului intra in fir IMEDIAT ce apasa trimite — plicul 83, cerinta lui Andrei.
 //
@@ -191,10 +192,13 @@ export function PracticeWorkspace({
   projectId,
   quizEnabled = false,
   obiectivHref,
+  testHref,
 }: {
   projectId?: string | null;
   /** Unde își alege omul obiectivul — plicul 232. Fără el, ecranul e cel de dinainte. */
   obiectivHref?: string;
+  /** Pagina testului de cunoștințe — plicul 282-A. Fără ea, ecranul e cel de dinainte. */
+  testHref?: string;
   /**
    * „Verificăm cât ai reținut" e aprins pe proiectul ăsta? — plicul 128, partea E.
    *
@@ -643,11 +647,14 @@ export function PracticeWorkspace({
           </div>
         ) : null}
 
+        {testHref && projectId ? <CartonasulTestului projectId={projectId} testHref={testHref} /> : null}
+
         {obiectivHref && projectId ? (
           <ObiectivulCurent
             projectId={projectId}
             obiectivHref={obiectivHref}
             blocat={isLoading || (acordLipsa && !bifat)}
+            porneste={isLoading}
             onExerseaza={() => handleStartSession("roleplay", true)}
           />
         ) : null}
@@ -945,7 +952,11 @@ export function PracticeWorkspace({
             <span className="text-[11px] font-medium text-muted-foreground mb-1 px-1">
               Cody
             </span>
-            <div className="bg-muted/70 text-muted-foreground border rounded-lg rounded-bl-none px-4 py-2.5 text-xs flex items-center gap-2">
+            <div
+              role="status"
+              aria-live="polite"
+              className="bg-muted/70 text-muted-foreground border rounded-lg rounded-bl-none px-4 py-2.5 text-xs flex items-center gap-2"
+            >
               <span className="inline-block w-2 h-2 rounded-full bg-primary animate-pulse" />
               <span>Cody scrie...</span>
             </div>

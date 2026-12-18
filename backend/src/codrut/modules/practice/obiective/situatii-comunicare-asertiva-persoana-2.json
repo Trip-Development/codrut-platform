@@ -1,0 +1,258 @@
+{
+  "catalog": "comunicare-asertiva",
+  "sursa": "Situațiile pentru „O replică pe zi”, la persoana a doua, cu rolul numit (plicul 286). Scoase de script din SPEC-CODY/FISE/situatii-replica-zilei-persoana-2-de-aprobat.md (amprenta 4dece38e…3bb7e9); hotărârea [situatii-persoana-2], STARE 10 dec 20:20. Versiunea veche rămâne neatinsă în situatii-comunicare-asertiva.json (amprenta aaca6c5d…fb325).",
+  "situatii": [
+    {
+      "obiectiv_nr": 1,
+      "ordine": 1,
+      "text": "Vineri, la 17:00, șeful îți mai dă un raport „urgent”.",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 1,
+      "ordine": 2,
+      "text": "Luni dimineață, șeful îți cere să preiei și ședința săptămânală a altui departament, „doar o lună”.",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 1,
+      "ordine": 3,
+      "text": "Ai deja trei termene vineri. Șeful îți scrie pe chat: „Mai bagi și prezentarea pentru board, da?”",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 2,
+      "ordine": 1,
+      "text": "După ce îți citește raportul, șeful îți spune: „Raportul tău e neglijent, mă întreb dacă postul ăsta e pentru tine.”",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 2,
+      "ordine": 2,
+      "text": "După ședință, șeful îți spune: „În ultima vreme nu prea te-am văzut implicându-te în proiect.”",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 2,
+      "ordine": 3,
+      "text": "În evaluarea ta anuală, șeful a scris doar atât: „Comunicarea trebuie îmbunătățită.” Acum discutați evaluarea față în față.",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 3,
+      "ordine": 1,
+      "text": "Șeful îți spune că vrea rezultatele în două săptămâni și că nu îți dă oameni în plus.",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 3,
+      "ordine": 2,
+      "text": "Proiectul tău s-a dublat, dar bugetul a rămas același. Înainte de comitet, ai cinci minute cu șeful.",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 3,
+      "ordine": 3,
+      "text": "Colegul care te ajută la proiect pleacă trei săptămâni în concediu, chiar în perioada lansării. Mergi la șef să vorbiți despre asta.",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 4,
+      "ordine": 1,
+      "text": "Peste o săptămână ai evaluarea anuală și vrei să îi ceri șefului o mărire de salariu. Azi ai câteva minute cu el.",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 4,
+      "ordine": 2,
+      "text": "De jumătate de an faci și treaba unui coleg care a plecat, fără nicio schimbare de salariu. Ai cerut o discuție cu șeful ca să aduci vorba despre asta.",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 4,
+      "ordine": 3,
+      "text": "Aduci vorba despre promovare, iar șeful îți răspunde: „Promovarea anul ăsta nu se poate, poate la anul.”",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 5,
+      "ordine": 1,
+      "text": "Șeful îți schimbă prioritățile de trei ori pe săptămână. Azi aveți o discuție între patru ochi și vrei să aduci vorba despre asta.",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 5,
+      "ordine": 2,
+      "text": "Șeful îți corectează e-mailurile către client după ce le-ai trimis deja, cu clientul în copie. Azi aveți o discuție între patru ochi.",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 5,
+      "ordine": 3,
+      "text": "În ședințe, șeful răspunde în locul tău la întrebările puse ție. S-a întâmplat și azi, iar după ședință rămâneți doar voi doi.",
+      "rol": "șeful",
+      "rol_dativ": "șefului"
+    },
+    {
+      "obiectiv_nr": 6,
+      "ordine": 1,
+      "text": "Un coleg cu zece ani în firmă ți-a predat a treia oară raportul lunar cu două zile de întârziere, iar tu ai nevoie de el ca să lucrezi mai departe pentru client.",
+      "rol": "colegul",
+      "rol_dativ": "colegului"
+    },
+    {
+      "obiectiv_nr": 6,
+      "ordine": 2,
+      "text": "Îi amintești unui coleg cu experiență că raportul lui întârzie, iar el îți spune: „Lasă, că știu eu cum se face, îl trimit mâine.” E a doua oară luna asta.",
+      "rol": "colegul",
+      "rol_dativ": "colegului"
+    },
+    {
+      "obiectiv_nr": 6,
+      "ordine": 3,
+      "text": "Datele pe care ți le trimite un coleg mai vechi vin incomplete și ajungi să le refaci noaptea. Azi s-a întâmplat din nou.",
+      "rol": "colegul",
+      "rol_dativ": "colegului"
+    },
+    {
+      "obiectiv_nr": 7,
+      "ordine": 1,
+      "text": "În ședința de luni, un coleg îți taie vorba a doua oară și îți preia ideea.",
+      "rol": "colegul",
+      "rol_dativ": "colegului"
+    },
+    {
+      "obiectiv_nr": 7,
+      "ordine": 2,
+      "text": "Prezinți rezultatele trimestrului, iar un coleg intervine: „Pe scurt, ce vrea să zică e…”",
+      "rol": "colegul",
+      "rol_dativ": "colegului"
+    },
+    {
+      "obiectiv_nr": 7,
+      "ordine": 3,
+      "text": "Într-un call, un coleg începe să vorbească peste tine exact când ajungi la propunerea ta.",
+      "rol": "colegul",
+      "rol_dativ": "colegului"
+    },
+    {
+      "obiectiv_nr": 8,
+      "ordine": 1,
+      "text": "Un coleg îți spune: „Tu te pricepi mai bine la Excel, fă-mi și mie tabelul până mâine.”",
+      "rol": "colegul",
+      "rol_dativ": "colegului"
+    },
+    {
+      "obiectiv_nr": 8,
+      "ordine": 2,
+      "text": "Un coleg vine la biroul tău: „Tu ai mai făcut raportul ăsta, nu-l faci și pe al meu? Durează zece minute.”",
+      "rol": "colegul",
+      "rol_dativ": "colegului"
+    },
+    {
+      "obiectiv_nr": 8,
+      "ordine": 3,
+      "text": "Un coleg îți trimite un e-mail, cu șeful în copie, în care scrie că de sarcina lui te ocupi tu, „că ai mai multă experiență”. Nu v-ați înțeles așa.",
+      "rol": "colegul",
+      "rol_dativ": "colegului"
+    },
+    {
+      "obiectiv_nr": 9,
+      "ordine": 1,
+      "text": "La fiecare predare de proiect ajungi la aceeași ceartă cu un coleg de la alt departament. Azi e din nou predare și discuția pornește la fel.",
+      "rol": "colegul de la alt departament",
+      "rol_dativ": "colegului de la alt departament"
+    },
+    {
+      "obiectiv_nr": 9,
+      "ordine": 2,
+      "text": "E din nou ședință de predare, iar colegul de la alt departament îți spune, ca de fiecare dată: „Voi nu ne dați niciodată informațiile la timp.”",
+      "rol": "colegul de la alt departament",
+      "rol_dativ": "colegului de la alt departament"
+    },
+    {
+      "obiectiv_nr": 9,
+      "ordine": 3,
+      "text": "Un coleg de la alt departament îți scrie: „Din nou ne-ați încurcat planificarea.”",
+      "rol": "colegul de la alt departament",
+      "rol_dativ": "colegului de la alt departament"
+    },
+    {
+      "obiectiv_nr": 10,
+      "ordine": 1,
+      "text": "Clientul îți cere „doar o mică modificare”, care înseamnă trei zile de muncă, fără cost în plus.",
+      "rol": "clientul",
+      "rol_dativ": "clientului"
+    },
+    {
+      "obiectiv_nr": 10,
+      "ordine": 2,
+      "text": "Clientul te sună sâmbătă seara pentru o modificare „urgentă”, care nu e urgentă.",
+      "rol": "clientul",
+      "rol_dativ": "clientului"
+    },
+    {
+      "obiectiv_nr": 10,
+      "ordine": 3,
+      "text": "Clientul îți cere încă o rundă de revizii, a patra, deși contractul prevede două.",
+      "rol": "clientul",
+      "rol_dativ": "clientului"
+    },
+    {
+      "obiectiv_nr": 11,
+      "ordine": 1,
+      "text": "Ții o prezentare la client, iar directorul clientului te întreabă de o cifră pe care n-o ai.",
+      "rol": "directorul clientului",
+      "rol_dativ": "directorului clientului"
+    },
+    {
+      "obiectiv_nr": 11,
+      "ordine": 2,
+      "text": "În ședință, clientul te întreabă cât costă o funcție pe care n-ați discutat-o niciodată.",
+      "rol": "clientul",
+      "rol_dativ": "clientului"
+    },
+    {
+      "obiectiv_nr": 11,
+      "ordine": 3,
+      "text": "Un specialist de la client îți pune o întrebare tehnică foarte detaliată, de față cu toată echipa lui.",
+      "rol": "specialistul de la client",
+      "rol_dativ": "specialistului de la client"
+    },
+    {
+      "obiectiv_nr": 12,
+      "ordine": 1,
+      "text": "Același om din echipa ta a trimis a treia oară oferta cu prețuri greșite. L-ai chemat să vorbiți.",
+      "rol": "omul din echipa ta",
+      "rol_dativ": "omului din echipa ta"
+    },
+    {
+      "obiectiv_nr": 12,
+      "ordine": 2,
+      "text": "Același om din echipa ta a întârziat a patra oară la ședința cu clientul. Acum vorbiți între patru ochi.",
+      "rol": "omul din echipa ta",
+      "rol_dativ": "omului din echipa ta"
+    },
+    {
+      "obiectiv_nr": 12,
+      "ordine": 3,
+      "text": "Îi spui omului din echipa ta că a greșit din nou prețurile, iar el îți răspunde: „Toată lumea greșește prețurile, nu doar eu.”",
+      "rol": "omul din echipa ta",
+      "rol_dativ": "omului din echipa ta"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -522,6 +522,7 @@ class PracticeDailySituationItem(BaseModel):
     text: str
     obiectiv_nr: int
     obiectiv_titlu: str
+    rol_dativ: str | None = None  # plicul 286: „șefului”…; null = întrebarea fără rol
 
 
 class PracticeDailyReplyToday(BaseModel):
@@ -573,3 +574,181 @@ class PracticeDailyReminderSetRequest(BaseModel):
 class PracticeDailyReminderStateResponse(BaseModel):
     pornita: bool
     ora: int | None = None
+
+
+# ---- testul de cunoștințe (plicul 282-A, C2-P2/P3) ----
+# Schemele omului NU au niciun câmp de barem (literele corecte, explicațiile) — paza §A4.2;
+# răspunsurile corecte apar numai în `PracticeKnowledgeReviewResponse`, după ultima fereastră.
+
+KnowledgeMoment = Literal["inainte", "dupa", "sase_saptamani"]
+
+
+class PracticeKnowledgeTestInfo(BaseModel):
+    titlu: str
+    n: int
+    cel_mult_bife: int
+
+
+class PracticeKnowledgeOpenItem(BaseModel):
+    moment: KnowledgeMoment
+    se_inchide_la: datetime
+    se_inchide_la_local: str
+
+
+class PracticeKnowledgeSentItem(BaseModel):
+    moment: KnowledgeMoment
+    trimis_la: datetime
+
+
+class PracticeKnowledgeNextItem(BaseModel):
+    moment: KnowledgeMoment
+    se_deschide_la: datetime
+    se_deschide_la_local: str
+
+
+class PracticeKnowledgeScoreItem(BaseModel):
+    moment: KnowledgeMoment
+    x: int
+    n: int
+
+
+class PracticeKnowledgeStateResponse(BaseModel):
+    test: PracticeKnowledgeTestInfo | None = None
+    deschis: PracticeKnowledgeOpenItem | None = None
+    trimis: list[PracticeKnowledgeSentItem] = Field(default_factory=list)
+    urmatorul: PracticeKnowledgeNextItem | None = None
+    scoruri: list[PracticeKnowledgeScoreItem] = Field(default_factory=list)
+    corectura_de_la_local: str | None = None
+    corectura_deschisa: bool = False
+
+
+class PracticeKnowledgeOptionItem(BaseModel):
+    litera: str
+    text: str
+
+
+class PracticeKnowledgeQuestionItem(BaseModel):
+    nr: int
+    text: str
+    variante: list[PracticeKnowledgeOptionItem]
+
+
+class PracticeKnowledgeQuestionsResponse(BaseModel):
+    moment: KnowledgeMoment
+    cel_mult_bife: int
+    intrebari: list[PracticeKnowledgeQuestionItem]
+
+
+class PracticeKnowledgeAnswerItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    nr: int
+    litere: list[str] = Field(max_length=4)
+
+
+class PracticeKnowledgeSubmitRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    moment: KnowledgeMoment
+    raspunsuri: list[PracticeKnowledgeAnswerItem] = Field(max_length=20)
+
+
+class PracticeKnowledgeReviewOptionItem(BaseModel):
+    litera: str
+    text: str
+    corecta: bool
+
+
+class PracticeKnowledgeReviewQuestionItem(BaseModel):
+    nr: int
+    text: str
+    explicatie: str | None = None
+    variante: list[PracticeKnowledgeReviewOptionItem]
+    bifate: str | None = None
+
+
+class PracticeKnowledgeReviewResponse(BaseModel):
+    intrebari: list[PracticeKnowledgeReviewQuestionItem]
+
+
+class PracticeKnowledgeCourseItem(BaseModel):
+    cheie: str
+    nume: str
+
+
+class PracticeKnowledgeTestItem(BaseModel):
+    id: UUID
+    titlu: str
+    versiune: int
+    activ: bool
+
+
+class PracticeKnowledgeWindowItem(BaseModel):
+    moment: KnowledgeMoment
+    de_la: datetime | None = None
+    pana_la: datetime
+    de_la_local: str | None = None
+    pana_la_local: str
+
+
+class PracticeKnowledgeSettingsResponse(BaseModel):
+    curs: str | None = None
+    curs_nume: str | None = None
+    cursuri: list[PracticeKnowledgeCourseItem] = Field(default_factory=list)
+    teste: list[PracticeKnowledgeTestItem] = Field(default_factory=list)
+    test_id: UUID | None = None
+    test_folosit: UUID | None = None
+    data: str | None = None
+    ora: str | None = None
+    zile: int
+    sase_saptamani: bool
+    are_raspunsuri: bool
+    sase_blocat: bool
+    ferestre: list[PracticeKnowledgeWindowItem] = Field(default_factory=list)
+
+
+class PracticeKnowledgeSettingsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    curs: str | None = Field(default=None, max_length=100)
+    test_id: UUID | None = None
+    data: date | None = None
+    ora: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    zile: int = Field(default=1, ge=1, le=5)
+    sase_saptamani: bool = False
+
+
+# ---- testul de cunoștințe, scorurile pentru trainer (plicul 282-B, C2-P3) ----
+
+
+class PracticeKnowledgeResultScoreItem(BaseModel):
+    x: int
+    n: int
+    trimis_la: datetime
+
+
+class PracticeKnowledgeResultPersonItem(BaseModel):
+    participant_profile_id: UUID
+    inainte: PracticeKnowledgeResultScoreItem | None = None
+    dupa: PracticeKnowledgeResultScoreItem | None = None
+    sase_saptamani: PracticeKnowledgeResultScoreItem | None = None
+
+
+class PracticeKnowledgeResultGroupItem(BaseModel):
+    moment: KnowledgeMoment
+    trimis: int
+    din: int
+    media: float | None = None
+    n: int
+
+
+class PracticeKnowledgeResultTestItem(BaseModel):
+    titlu: str
+    versiune: int
+
+
+class PracticeKnowledgeResultsResponse(BaseModel):
+    are_ora: bool
+    test: PracticeKnowledgeResultTestItem | None = None
+    oameni: list[PracticeKnowledgeResultPersonItem] = Field(default_factory=list)
+    grup: list[PracticeKnowledgeResultGroupItem] = Field(default_factory=list)
