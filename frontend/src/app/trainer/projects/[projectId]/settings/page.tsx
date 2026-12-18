@@ -4,6 +4,7 @@ import { getCompanyProjectById, getProjectLifecycleEvents } from "@/api/companie
 import { getServerApiRequestOptions } from "@/api/server-request";
 import { LazyProjectSettingsForm } from "./LazyProjectSettingsForm";
 import { PracticeSetupSection } from "./PracticeSetupSection";
+import { TestulDeCunostinteSection } from "./TestulDeCunostinteSection";
 
 export default async function ProjectSettingsPage({
   params,
@@ -30,7 +31,10 @@ export default async function ProjectSettingsPage({
     <div className="flex flex-col gap-5">
       <LazyProjectSettingsForm project={project} lifecycleEvents={lifecycleEvents} />
       {project.project_type === "training" ? (
-        <PracticeSetupSection projectId={project.id} />
+        <>
+          <PracticeSetupSection projectId={project.id} />
+          <TestulDeCunostinteSection projectId={project.id} />
+        </>
       ) : null}
     </div>
   );

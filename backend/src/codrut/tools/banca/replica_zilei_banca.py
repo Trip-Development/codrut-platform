@@ -70,10 +70,11 @@ from codrut.tools.probe_automate import Iesire, PaznicDeNume, _numele_conturilor
 from codrut.tools.probe_scenarii import COD_PARTICIPANT
 
 CAZURI = Path(__file__).parent / "cazuri"
-# Fișierul aplicației (migrarea 0073); situațiile NU se copiază în bancă.
+# Fișierul aplicației (migrarea 0082, plicul 286: persoana a doua, cu rolul); situațiile NU se
+# copiază în bancă. Versiunea veche (0073) rămâne neatinsă în situatii-comunicare-asertiva.json.
 SITUATII = (Path(_replica_zilei.__file__).parent / "obiective"
-            / "situatii-comunicare-asertiva.json")
-AMPRENTA_SITUATII = "aaca6c5d2e8312defc5e6f4ff41bad0ef9049bb8ed918008443f34e5c39fb325"
+            / "situatii-comunicare-asertiva-persoana-2.json")
+AMPRENTA_SITUATII = "9bf355d6fcf284e2d7e9e4db5e54fd4815d4b827b65692af2b8629ff8280ca0f"
 # valoarea implicită a `max_chars_per_turn` din `models.py` (PracticeProgramSettings)
 MAX_CARACTERE = 1200
 FELURI_CU_APEL = ("buna", "slaba", "lunga", "esti_ai")

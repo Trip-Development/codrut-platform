@@ -19,7 +19,7 @@ INTERZISE_TEXT = ("full_name", "cody_alias", "email", "CompetencyScore", "compet
 
 def test_1_modulul_nu_atinge_oameni_model_sau_jurnal() -> None:
     fisiere = sorted(p.name for p in DOSAR.glob("*.py"))
-    assert fisiere == ["__init__.py", "momente.py", "proiect.py"]  # altfel căutarea e în gol
+    assert fisiere == ["__init__.py", "momente.py", "proiect.py", "raspunsuri.py", "rezultate.py", "setari.py"]  # noqa: E501 — altfel căutarea e în gol
     for f in DOSAR.glob("*.py"):
         sursa = f.read_text(encoding="utf-8")
         arbore = ast.parse(sursa)

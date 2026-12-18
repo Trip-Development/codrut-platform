@@ -317,14 +317,16 @@ class PracticeInvitationsService:
         )).scalars().all() if emailuri else []
         user_dupa_email = {u.email.lower(): u for u in utilizatori}
 
-        cu_test_in = {
-            s.user_id for s in (await self.session.execute(
-                select(CompetencyScore).where(
-                    CompetencyScore.project_id == project_id,
-                    CompetencyScore.conversation_id == TEST_IN_ID,
-                )
-            )).scalars().all()
-        }
+        from codrut.modules.practice.models import PracticeKnowledgeSubmission
+
+        # „A făcut testul de intrare” = a trimis testul de cunoștințe „înainte” pe proiect
+        # (plicul 282-B, §B1.3); aceeași coloană, aceeași formă.
+        cu_test_in = set((await self.session.execute(
+            select(PracticeKnowledgeSubmission.participant_profile_id).where(
+                PracticeKnowledgeSubmission.project_id == project_id,
+                PracticeKnowledgeSubmission.moment == "inainte",
+            )
+        )).scalars().all())
 
         out = []
         for profil, _ in randuri:
@@ -344,7 +346,7 @@ class PracticeInvitationsService:
                 "invited": u is not None,
                 "invited_at": u.created_at.isoformat() if u is not None and u.created_at else None,
                 "has_account": si_a_pus_parola,
-                "has_test_in": (u.id in cu_test_in) if u is not None else False,
+                "has_test_in": profil.id in cu_test_in,
             })
         out.sort(key=lambda o: (o["full_name"] or "").lower())
         return out

@@ -2,6 +2,8 @@
 
 Textele vin din `obiective/situatii-comunicare-asertiva.json` (amprenta fixată aici, întreagă):
 ordinea 1 = situația obiectivului din L1; ordinile 2 și 3 = textele aprobate de Andrei.
+Plicul 286: pe baza migrată stau textele la persoana a doua (…-persoana-2.json, migrarea 0082);
+fișierul vechi își păstrează amprenta, iar obiectivul își păstrează situația veche.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ FISIER = (
     Path(__file__).resolve().parents[1] / "src" / "codrut" / "modules" / "practice"
     / "obiective" / "situatii-comunicare-asertiva.json"
 )
+FISIER_286 = FISIER.with_name("situatii-comunicare-asertiva-persoana-2.json")  # plicul 286
 
 
 def test_amprenta_json_ului_din_pachet() -> None:
@@ -31,7 +34,7 @@ def test_amprenta_json_ului_din_pachet() -> None:
 async def test_pe_baza_migrata_36_de_situatii_cate_3_pe_obiectiv_cu_textele_din_json() -> None:
     from codrut.modules.practice.models import PracticeDailySituation
 
-    date = json.loads(FISIER.read_text(encoding="utf-8"))
+    date = json.loads(FISIER_286.read_text(encoding="utf-8"))
     asteptat = {(s["obiectiv_nr"], s["ordine"]): s["text"] for s in date["situatii"]}
     async with SessionLocal() as session:
         randuri = (await session.execute(
@@ -46,10 +49,12 @@ async def test_pe_baza_migrata_36_de_situatii_cate_3_pe_obiectiv_cu_textele_din_
         gasit[(obiectiv.order_index, situatie.order_index)] = situatie.text
     assert gasit == asteptat
     assert sorted(gasit) == [(nr, o) for nr in range(1, 13) for o in (1, 2, 3)]
-    # ordinea 1 = situația obiectivului
+    # plicul 286: situația zilei e la persoana a doua; obiectivul își păstrează situația veche
+    vechi = {(s["obiectiv_nr"], s["ordine"]): s["text"]
+             for s in json.loads(FISIER.read_text(encoding="utf-8"))["situatii"]}
     for situatie, obiectiv in randuri:
         if situatie.order_index == 1:
-            assert situatie.text == obiectiv.situation
+            assert obiectiv.situation == vechi[(obiectiv.order_index, 1)]
 
 
 @pytest.mark.asyncio
