@@ -52,15 +52,51 @@ def test_2_proba_are_randurile_in_fiecare_serviciu_cu_cheia_google() -> None:
             assert rand in bloc, (nume, rand)
 
 
+# Plicul 307, amendamentul [307-anthropic-in-frontend] = A (CI-307AM-1, CI-307AM-2): numele
+# firmei poate apărea numai în pagina politicii de confidențialitate și în testul ei, exact în
+# cele două paragrafe aprobate de Andrei ([276-text-date] = da). Cheia și numele variabilelor
+# rămân interzise în tot `frontend/src`, inclusiv în cele două fișiere.
+EXCEPTIE_ANTHROPIC = (
+    "frontend/src/app/confidentialitate/page.tsx",
+    "frontend/src/app/confidentialitate/page.test.tsx",
+)
+INTERZISE_PESTE_TOT = ("anthropic_api_key", "codrut_anthropic", "sk-ant-", "anthropic_model")
+POLITICA_P1 = (
+    "Ce scrii în conversațiile cu Cody e trimis, sub un cod și fără numele tău, "
+    "serviciului de inteligență artificială Google, cu prelucrare în Uniunea "
+    "Europeană. Când acesta răspunde greu, același text poate fi trimis și "
+    "serviciului Claude al firmei Anthropic, care îl poate prelucra în afara Uniunii "
+    "Europene, inclusiv în Statele Unite."
+)
+POLITICA_P2 = (
+    "Anthropic nu folosește aceste texte la antrenarea modelelor sale și nu le "
+    "păstrează după răspuns. Excepție fac cazurile cerute de lege și cele semnalate "
+    "de sistemele sale automate de siguranță, când textele pot fi păstrate până la 2 "
+    "ani."
+)
+
+
 def test_3_frontendul_nu_stie_de_anthropic() -> None:
     surse = RADACINA / "frontend" / "src"
     assert surse.is_dir()
-    gasite = [
-        str(p.relative_to(RADACINA))
+    texte = {
+        p.relative_to(RADACINA).as_posix(): p.read_text(encoding="utf-8", errors="replace")
         for p in surse.rglob("*")
-        if p.is_file() and "anthropic" in p.read_text(encoding="utf-8", errors="replace").lower()
-    ]
+        if p.is_file()
+    }
+    cu_cheie = sorted(
+        n for n, t in texte.items() if any(x in t.lower() for x in INTERZISE_PESTE_TOT)
+    )
+    assert cu_cheie == []
+    gasite = sorted(
+        n for n, t in texte.items() if "anthropic" in t.lower() and n not in EXCEPTIE_ANTHROPIC
+    )
     assert gasite == []
+    for nume in EXCEPTIE_ANTHROPIC:
+        text = texte[nume]
+        assert text.count(POLITICA_P1) == 1, nume
+        assert text.count(POLITICA_P2) == 1, nume
+        assert text.lower().count("anthropic") == 2, nume
 
 
 def test_4_env_nu_intra_in_imagine() -> None:

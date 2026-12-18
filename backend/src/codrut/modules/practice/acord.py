@@ -3,9 +3,10 @@
 Hotărârea lui Andrei și a auditorului: niciun om nu vorbește cu Cody până nu a văzut și a bifat
 acordul. E condiție de aprindere pe producție.
 
-Textul e al lui Andrei, cuvânt cu cuvânt (refăcut pe 23 septembrie, seara). Stă AICI, într-un
-singur loc: ecranul îl primește de la server, iar amprenta lui intră în rândul acordului. Dacă
-textul se schimbă vreodată, amprenta se schimbă și acordul se cere din nou.
+Textul e al lui Andrei, cuvânt cu cuvânt (refăcut pe 23 septembrie, seara; paragrafele 1–3
+schimbate pe 18 decembrie, [276-text-date] = da, plicul 307). Stă AICI, într-un singur loc:
+ecranul îl primește de la server, iar amprenta lui intră în rândul acordului. Dacă textul se
+schimbă vreodată, amprenta se schimbă și acordul se cere din nou.
 """
 
 from __future__ import annotations
@@ -27,11 +28,14 @@ LOC_COD = "[codul omului]"
 
 TITLU = "Exersează cu Cody"
 PARAGRAFE: tuple[str, ...] = (
-    "Cody e un asistent de exersare construit de Andrei Văcaru. Funcționează cu un sistem de "
-    "inteligență artificială (serviciul Google, cu datele păstrate în Uniunea Europeană).",
-    f"Aici intri sub un cod: {LOC_COD}. Numele tău nu e trimis sistemului AI.",
-    "Ce scrii în conversație e trimis sistemului AI, ca să-ți poată răspunde. Nu scrie nume de "
-    "colegi, de clienți sau alte date personale.",
+    "Cody e un asistent de exersare construit de Andrei Văcaru. Funcționează cu sisteme de "
+    "inteligență artificială: de obicei serviciul Google, cu datele prelucrate în Uniunea "
+    "Europeană. Când acesta răspunde greu, aceeași replică poate fi trimisă și serviciului "
+    "Claude al firmei Anthropic, care o poate prelucra în afara Uniunii Europene, inclusiv "
+    "în Statele Unite.",
+    f"Aici intri sub un cod: {LOC_COD}. Numele tău nu e trimis sistemelor AI.",
+    "Ce scrii în conversație e trimis sistemelor AI, ca să-ți poată răspunde. Nu scrie nume "
+    "de colegi, de clienți sau alte date personale.",
     "Conversațiile tale sunt păstrate în aplicație pe durata programului și sunt șterse la "
     "finalul acestuia. Până atunci, în aplicație le poate consulta doar trainerul tău. Poți cere "
     "oricând ștergerea lor mai devreme.",

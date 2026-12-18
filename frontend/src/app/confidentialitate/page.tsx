@@ -8,7 +8,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Politica de confidențialitate"
-      updatedAt="30 iulie 2026"
+      updatedAt="18 decembrie 2026"
       introduction={<p>Cody prelucrează datele necesare administrării programelor de training, accesului participanților și raportării către persoanele autorizate.</p>}
       sections={[
         {
@@ -18,6 +18,10 @@ export default function PrivacyPage() {
         {
           title: "Scop și acces",
           content: <><p>Datele sunt folosite pentru furnizarea platformei, trimiterea invitațiilor, completarea evaluărilor, generarea rapoartelor și protejarea conturilor.</p><p>Accesul este limitat în funcție de rol, companie și proiect. Răspunsurile individuale nu sunt afișate în afara regulilor de vizibilitate configurate pentru evaluare.</p></>,
+        },
+        {
+          title: "Asistentul de exersare Cody",
+          content: <><p>Ce scrii în conversațiile cu Cody e trimis, sub un cod și fără numele tău, serviciului de inteligență artificială Google, cu prelucrare în Uniunea Europeană. Când acesta răspunde greu, același text poate fi trimis și serviciului Claude al firmei Anthropic, care îl poate prelucra în afara Uniunii Europene, inclusiv în Statele Unite.</p><p>Anthropic nu folosește aceste texte la antrenarea modelelor sale și nu le păstrează după răspuns. Excepție fac cazurile cerute de lege și cele semnalate de sistemele sale automate de siguranță, când textele pot fi păstrate până la 2 ani.</p><p>Conversațiile sunt păstrate în aplicație pe durata programului și sunt șterse la finalul acestuia. Compania ta vede numai rezultate de grup, fără nume.</p></>,
         },
         {
           title: "Păstrare și furnizori",

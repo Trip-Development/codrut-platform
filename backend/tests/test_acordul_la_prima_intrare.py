@@ -20,14 +20,15 @@ from codrut.modules.practice.models import PracticeConsent, SessionKind
 from codrut.modules.practice.service import PracticeSessionService
 from test_practice_session_flow import create_test_context
 
-# Textul lui Andrei, refăcut pe 23 septembrie seara — copiat din plicul 139, cuvânt cu cuvânt.
+# Textul lui Andrei, refăcut pe 23 septembrie seara — copiat din plicul 139, cuvânt cu cuvânt;
+# paragrafele 1–3 din plicul 307, [276-text-date] = da.
 TEXTUL_DIN_PLIC = """Exersează cu Cody
 
-Cody e un asistent de exersare construit de Andrei Văcaru. Funcționează cu un sistem de inteligență artificială (serviciul Google, cu datele păstrate în Uniunea Europeană).
+Cody e un asistent de exersare construit de Andrei Văcaru. Funcționează cu sisteme de inteligență artificială: de obicei serviciul Google, cu datele prelucrate în Uniunea Europeană. Când acesta răspunde greu, aceeași replică poate fi trimisă și serviciului Claude al firmei Anthropic, care o poate prelucra în afara Uniunii Europene, inclusiv în Statele Unite.
 
-Aici intri sub un cod: [codul omului]. Numele tău nu e trimis sistemului AI.
+Aici intri sub un cod: [codul omului]. Numele tău nu e trimis sistemelor AI.
 
-Ce scrii în conversație e trimis sistemului AI, ca să-ți poată răspunde. Nu scrie nume de colegi, de clienți sau alte date personale.
+Ce scrii în conversație e trimis sistemelor AI, ca să-ți poată răspunde. Nu scrie nume de colegi, de clienți sau alte date personale.
 
 Conversațiile tale sunt păstrate în aplicație pe durata programului și sunt șterse la finalul acestuia. Până atunci, în aplicație le poate consulta doar trainerul tău. Poți cere oricând ștergerea lor mai devreme.
 
