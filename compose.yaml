@@ -140,7 +140,10 @@ services:
       start_period: 15s
 
   db:
-    image: postgres:17-bookworm
+    # Plicul 306: aceeași versiune și aceeași imagine ca baza de pe live (PostgreSQL 17.11, citită
+    # la P66, 18.12). Live e referința: proba urmează live, nu invers. Eticheta mobilă nu mai are voie.
+    # Se schimbă numai printr-un plic care citește întâi live și spune ce versiune și de ce.
+    image: postgres:17.11-bookworm@sha256:051f7b7b3abdd564d5d1bd1e8c4b9c1b6e77087d1dd22020ede611c096a272e0
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-codrut}
       POSTGRES_USER: ${POSTGRES_USER:-codrut}

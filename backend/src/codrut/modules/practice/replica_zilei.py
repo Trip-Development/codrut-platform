@@ -335,6 +335,9 @@ async def starea_zilei(
 ) -> dict:
     """Situația zilei pentru om, replica lui de azi (dacă există) și seria."""
     profil, setari = await _omul_si_setarile(session, principal, project_id)
+    if not get_settings().replica_zilei_enabled:  # plicul 298: oprită ca la un program fără curs
+        return {"situatie": None, "motiv": "fara_obiective", "din_obiectivul_meu": False,
+                "azi": None, "serie": 0}
     return await _starea(
         session, profil.id, project_id, setari, ziua_in_romania(acum), acum=acum
     )
@@ -360,6 +363,11 @@ async def trimite_replica(
     # 1. omul
     profil, setari = await _omul_si_setarile(session, principal, project_id)
     profil_id, setari_id = profil.id, setari.id
+    if not settings.replica_zilei_enabled:  # plicul 298: nimic scris, niciun model chemat
+        raise DomainError(
+            "Pe acest proiect nu există încă replica zilei.",
+            code="replica_zilei_indisponibila",
+        )
 
     # 2. o singură replică pe zi
     azi = ziua_in_romania(acum)
