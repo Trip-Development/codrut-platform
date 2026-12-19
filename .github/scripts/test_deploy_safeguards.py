@@ -469,10 +469,12 @@ class DeploySafeguardTests(unittest.TestCase):
             workflow.index("      - name: Retain images after a verified deploy")
             : workflow.index("      - name: Deploy result")
         ]
+        # plicul 310 (obs. 8): pastrarea numai dupa hotararea URCAT, nu dupa verificare
         self.assertIn(
-            "if: always() && steps.verificare.outputs.decizie == 'TRECE'",
+            "if: always() && steps.hotarare.outputs.pastrare == 'DA'",
             retention_step,
         )
+        self.assertNotIn("steps.verificare.outputs.decizie", retention_step)
 
 
 if __name__ == "__main__":

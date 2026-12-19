@@ -3,7 +3,10 @@
 # (1b, 1c-a...1c-h, 1d, datele oamenilor cu md5, MIGRAREA) si p67-e0-baza-live.sh (baza, redis, imaginile de intoarcere).
 # Fara `docker compose`: containerele se gasesc dupa etichetele Compose, ca sa mearga si inaintea schimbarii.
 # Scrie <dir-stare>/martori-<eticheta>.txt cu umask 077; erorile comenzilor in <dir-stare>/erori.log.
-# Pe ecran: numai „scris <fisier> <sha256>”. Se ruleaza din dosarul de lucru (unde sunt .env si .env.rollback).
+# Plicul 310: in aceeasi tranzactie (repeatable read, read only) si <dir-stare>/randuri-<eticheta>.txt (600):
+#   NUMAR|<tabel>|<n> si RAND|<tabel>|<id>|<md5 al randului>, ordonat, pentru questionnaire_assignments,
+#   questionnaire_responses, scoring_results, result_publications (fara updated_at); ultimul rand `cod randuri: <cod psql>`.
+# Pe ecran: numai „scris <fisier> <sha256>” (doua randuri). Se ruleaza din dosarul de lucru (unde sunt .env si .env.rollback).
 # Folosire: codrut_capture_witnesses.sh <eticheta> <dir-stare> [--asteptari F] [--proiect P]
 #           [--db S] [--backend S] [--worker S] [--frontend S] [--redis S] [--traefik S]
 # Iesire: 0 = fisierul scris (ce nu s-a putut citi e scris ca NEMASURAT/EROARE in el); 2 = argumente.
@@ -33,6 +36,9 @@ umask 077
 mkdir -p "$STARE" || exit 2
 ERR="$STARE/erori.log"
 OUT="$STARE/martori-$ET.txt"
+RANDURI="$STARE/randuri-$ET.txt"
+PSQL_TMP="$STARE/.psql-$ET.tmp"
+rm -f "$RANDURI" "$PSQL_TMP"
 
 incarca_asteptari() {
   local k v
@@ -222,10 +228,10 @@ for pereche in "backend:$BE" "worker:$WK"; do
   L=""
 done
 
-# ---- datele oamenilor: numar | md5 pe randuri (tranzactie read only), migrarea ----
-if [ -z "$DB" ]; then echo "MIGRAREA|NEMASURAT"; else
-  docker exec -i "$DB" sh -c 'psql -X -A -t -F "|" -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 2>>"$ERR" <<'SQL'
-begin transaction read only;
+# ---- datele oamenilor: numar | md5 pe randuri (tranzactie read only), migrarea; randurile in fisierul lor ----
+if [ -z "$DB" ]; then echo "MIGRAREA|NEMASURAT"; echo "cod randuri: 99" > "$RANDURI"; else
+  docker exec -i "$DB" sh -c 'psql -X -A -t -F "|" -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 2>>"$ERR" >"$PSQL_TMP" <<'SQL'
+begin transaction isolation level repeatable read read only;
 select 'MARTOR|questionnaire_assignments', count(*)::text, md5(coalesce(string_agg(t::text, '|' order by t::text), '')) from questionnaire_assignments t;
 select 'MARTOR|questionnaire_responses', count(*)::text, md5(coalesce(string_agg(t::text, '|' order by t::text), '')) from questionnaire_responses t;
 select 'MARTOR|scoring_results', count(*)::text, md5(coalesce(string_agg(t::text, '|' order by t::text), '')) from scoring_results t;
@@ -236,11 +242,26 @@ select 'MARTOR|email_sends', count(*)::text from email_sends;
 select 'MARTOR|company_projects_show_results', count(*) filter (where show_participant_results)::text from company_projects;
 select 'MARTOR|practice_max_sessions', string_agg(max_sessions_per_day::text, ',' order by max_sessions_per_day) from practice_program_settings;
 select 'MIGRAREA', version_num from alembic_version;
+select 'NUMAR|questionnaire_assignments|' || count(*) from questionnaire_assignments;
+select 'RAND|questionnaire_assignments|' || t.id::text || '|' || md5(t::text) from questionnaire_assignments t order by t.id::text;
+select 'NUMAR|questionnaire_responses|' || count(*) from questionnaire_responses;
+select 'RAND|questionnaire_responses|' || t.id::text || '|' || md5(t::text) from questionnaire_responses t order by t.id::text;
+select 'NUMAR|scoring_results|' || count(*) from scoring_results;
+select 'RAND|scoring_results|' || t.id::text || '|' || md5(t::text) from scoring_results t order by t.id::text;
+select 'NUMAR|result_publications|' || count(*) from result_publications;
+select 'RAND|result_publications|' || t.id::text || '|' || md5((to_jsonb(t) - 'updated_at')::text) from result_publications t order by t.id::text;
 rollback;
 SQL
-  echo "cod psql: $?"
+  RC_PSQL=$?
+  grep -v -E '^(RAND|NUMAR)\|' "$PSQL_TMP"
+  echo "cod psql: $RC_PSQL"
+  { grep -E '^(RAND|NUMAR)\|' "$PSQL_TMP"; echo "cod randuri: $RC_PSQL"; } > "$RANDURI"
+  rm -f "$PSQL_TMP"
 fi
 } > "$OUT" 2>>"$ERR"
 chmod 600 "$OUT"
+[ -f "$RANDURI" ] || echo "cod randuri: 98" > "$RANDURI"
+chmod 600 "$RANDURI"
 echo "scris $OUT $(sha256sum "$OUT" | cut -d' ' -f1)"
+echo "scris $RANDURI $(sha256sum "$RANDURI" | cut -d' ' -f1)"
 exit 0

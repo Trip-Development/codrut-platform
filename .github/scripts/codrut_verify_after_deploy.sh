@@ -5,6 +5,8 @@
 # Clasele: [R0] picata -> oprire fara intoarcere; [R1] picata [CITIT] -> intoarcere; [J] -> numai se scrie;
 # o valoare goala / EROARE / NEMASURAT / text de eroare = [NECITIT] (nu intoarce).
 # Intrari, toate din <dir-stare>: martori-inainte.txt, martori-dupa.txt (codrut_capture_witnesses.sh),
+#   randuri-inainte.txt, randuri-dupa.txt (plicul 310: RAND|<tabel>|<id>|<md5>, NUMAR|<tabel>|<n>, `cod randuri:`;
+#   numele urmeaza fisierul martorilor: martori-X.txt -> randuri-X.txt),
 #   sanatate.txt (randuri SANATATE|<eticheta>|<epoca>|<cod HTTP>, scrise de workflow),
 #   imagini-asteptate.env (BACKEND_IMAGE / FRONTEND_IMAGE ale candidatului), candidat-sume.txt (sumele din checkout).
 # Moduri: dupa (implicit) · inainte (perechea inainte/inainte: sare portile cu sens numai dupa schimbare si le numeste)
@@ -32,6 +34,8 @@ while [ "$#" -gt 0 ]; do
 done
 case "$MOD" in dupa|inainte|r0) ;; *) echo "mod necunoscut"; exit 2;; esac
 I="${I:-$STARE/martori-inainte.txt}"; D="${D:-$STARE/martori-dupa.txt}"
+randuri_pentru() { local b; b="$(basename "$1")"; printf '%s/randuri-%s' "$(dirname "$1")" "${b#martori-}"; }
+RI="$(randuri_pentru "$I")"; RD="$(randuri_pentru "$D")"
 umask 077
 OUT="$STARE/verificare-$MOD.txt"
 : > "$OUT" || exit 2
@@ -85,7 +89,51 @@ DUPA_MOD() { [ "$MOD" = dupa ]; }
 for f in "$I" "$D"; do [ -s "$f" ] || echo "LIPSESTE: $f" >> "$OUT"; done
 
 # ===== [R0] datele oamenilor =====
-for m in questionnaire_assignments questionnaire_responses scoring_results result_publications_fara_updated_at email_sends company_projects_show_results practice_max_sessions; do
+# Plicul 310 (obs. 7, [310-randuri-vii] = B, CI-310-3/4): pe cele patru tabele ale oamenilor, rand cu rand.
+#   [R0] orice rand disparut; [R0] peste 10 randuri existente schimbate intr-un tabel (raspunsuri, scoruri, publicari);
+#   [J] pana la 10 randuri schimbate, randurile noi; questionnaire_assignments: schimbarile sunt [J] la orice numar.
+#   Fisier lipsa, fara `cod randuri: 0` sau cu alt numar de randuri decat NUMAR = [R0] NECITIT (niciodata TRECE).
+numar() { case "$1" in ''|*[!0-9]*) return 1;; esac; return 0; }
+randuri_citite() { # randuri_citite <fisier> <tabel>: adevarat daca fisierul e intreg pentru tabel
+  local n r
+  [ -f "$1" ] || return 1
+  grep -qx 'cod randuri: 0' "$1" || return 1
+  n=$(awk -F'|' -v t="$2" '$1 == "NUMAR" && $2 == t { print $3; exit }' "$1")
+  numar "$n" || return 1
+  r=$(awk -F'|' -v t="$2" '$1 == "RAND" && $2 == t { k++ } END { print k + 0 }' "$1")
+  [ "$r" = "$n" ]
+}
+compara_randuri() { # -> "<disparute> <schimbate> <noi>" (numai numere)
+  awk -F'|' -v t="$1" '
+    FNR == NR { if ($1 == "RAND" && $2 == t) a[$3] = $4; next }
+    $1 == "RAND" && $2 == t { if ($3 in a) { if (a[$3] != $4) s++; delete a[$3] } else n++ }
+    END { d = 0; for (k in a) d++; print d + 0, s + 0, n + 0 }' "$RI" "$RD"
+}
+for t in questionnaire_assignments questionnaire_responses scoring_results result_publications; do
+  if ! randuri_citite "$RI" "$t" || ! randuri_citite "$RD" "$t"; then
+    poarta R0 "datele: $t niciun rand disparut" "0" "NEMASURAT: fisierul de randuri"
+    continue
+  fi
+  read -r dis sch noi <<< "$(compara_randuri "$t")"
+  poarta R0 "datele: $t niciun rand disparut" "0" "$dis"
+  if [ "$t" = questionnaire_assignments ]; then
+    poarta J "datele: $t randuri existente neschimbate" "0" "$sch"
+    poarta J "datele: $t schimbari in masa" "NU" "$([ "$sch" -gt 10 ] && echo DA || echo NU)"
+  else
+    poarta R0 "datele: $t fara schimbari in masa" "DA" "$([ "$sch" -le 10 ] && echo DA || echo NU)"
+    poarta J "datele: $t randuri existente neschimbate" "0" "$sch"
+  fi
+  poarta J "datele: $t fara randuri noi" "0" "$noi"
+done
+# email_sends: numai numarul; o scadere opreste, un mail nou se scrie
+EA=$(v "MARTOR|email_sends" "$I" 3 | cut -d'|' -f1); ED=$(v "MARTOR|email_sends" "$D" 3 | cut -d'|' -f1)
+if numar "$EA" && numar "$ED"; then
+  poarta R0 "datele: email_sends nu a scazut" "DA" "$([ "$ED" -ge "$EA" ] && echo DA || echo NU)"
+  poarta J "datele: email_sends fara mailuri noi" "0" "$([ "$ED" -gt "$EA" ] && echo $((ED - EA)) || echo 0)"
+else
+  poarta R0 "datele: email_sends nu a scazut" "DA" "NEMASURAT"
+fi
+for m in company_projects_show_results practice_max_sessions; do
   a=$(g "MARTOR|$m|" "$I" | head -1); c=$(g "MARTOR|$m|" "$D" | head -1)
   [ -n "$c" ] || c="NEMASURAT"
   poarta R0 "datele: $m identice" "$a" "$c"
