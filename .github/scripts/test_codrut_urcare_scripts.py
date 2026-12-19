@@ -559,6 +559,19 @@ class VerifyTests(unittest.TestCase):
         self.assertDecision(result, 20, "INTOARCERE")
         self.assertIn("1c-d backend tts_enabled", motiv)
 
+    def test_daily_reply_switch_is_read_and_compared_to_false_in_backend_and_worker(self) -> None:
+        # plicul 311: numele variabilei de mediu a iesit din 1b; paza ramane 1c-d, din setari, in ambele procese
+        self.assertIn("EXPECT_SETTING_replica_zilei_enabled=False", EXPECTATIONS.read_text(encoding="utf-8").splitlines())
+        on = {"tts_enabled": "False", "motor2_cursa_enabled": "False", "replica_zilei_enabled": "True",
+              "push_vapid_public_key": "None", "anthropic_model": ""}
+        result, motiv = self._verify(_witness(), _after(setari=on))
+        self.assertDecision(result, 20, "INTOARCERE")
+        self.assertIn("1c-d backend replica_zilei_enabled", motiv)
+        self.assertIn("1c-d worker replica_zilei_enabled", motiv)
+        unread = {k: v for k, v in on.items() if k != "replica_zilei_enabled"}
+        result, _ = self._verify(_witness(), _after(setari=unread))
+        self.assertNotRegex(result.stdout.splitlines()[-1], r"^DECIZIE\|TRECE\|")
+
     def test_unread_r1_is_not_a_rollback(self) -> None:
         result, motiv = self._verify(_witness(), _after(PIL="EROARE ModuleNotFoundError"))
         self.assertDecision(result, 40, "NEMASURAT")
@@ -851,6 +864,18 @@ class WitnessTextTests(unittest.TestCase):
         self.assertIn('echo "cod randuri: $', text)
 
 
+    def test_github_does_not_name_the_daily_reply_switch(self) -> None:
+        # plicul 311: testul backend 298 (c6) cere ca numele variabilei de mediu sa nu apara sub .github;
+        # numele se construieste aici, ca nici acest fisier sa nu-l contina. Octeti, ca __pycache__ sa nu strice citirea.
+        name = "replica_zilei_enabled".upper().encode()
+        found = sorted(str(p.relative_to(REPOSITORY_ROOT)) for p in (REPOSITORY_ROOT / ".github").rglob("*")
+                       if p.is_file() and "__pycache__" not in p.parts and name in p.read_bytes())
+        self.assertEqual(found, [])
+        text = (SCRIPTS / "codrut_capture_witnesses.sh").read_text(encoding="utf-8")
+        self.assertIn("SETARI=$(grep -oE '^EXPECT_SETTING_[A-Za-z0-9_]+'", text)
+        self.assertEqual(text.count('py "$C" 1c-d $SETARI'), 1)
+
+
 def _step_header(block):
     return block.split("\n        run: |")[0]
 
@@ -935,6 +960,28 @@ class WorkflowStructureTests(unittest.TestCase):
             result, lines = self._run_final(empty, HOT_REZULTAT="OPRIT_R0", HOT_MOTIV="datele: x niciun rand disparut")
             self.assertEqual(result.returncode, 1)
             self.assertEqual(lines[0], "REZULTAT: OPRIT_R0 — datele: x niciun rand disparut")
+
+    def test_final_step_prints_notes_in_the_job_log(self) -> None:
+        # plicul 311: aceleasi randuri NOTA:, filtrate ca in rezumat, si in jurnalul jobului, imediat dupa REZULTAT:
+        with tempfile.TemporaryDirectory() as empty:
+            result, lines = self._run_final(empty, HOT_REZULTAT="URCAT", HOT_MOTIV="toate verificarile dupa au trecut",
+                                            PASTRARE_PAS="failure",
+                                            NOTE_J='datele: questionnaire_responses fara randuri noi; ion@exemplu.ro "$(x)" `y`')
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            out = result.stdout.splitlines()
+            self.assertEqual(out[:2], ["REZULTAT: URCAT — toate verificarile dupa au trecut",
+                                       "NOTA: [J] pastrarea imaginilor a picat; curatenie manuala"])
+            self.assertEqual(len(out), 3, out)
+            self.assertTrue(out[2].startswith("NOTA: [J] datele: questionnaire_responses fara randuri noi"))
+            self.assertEqual(out[1:], [l for l in lines if l.startswith("NOTA: ")])
+            for ch in '@"$`':
+                self.assertNotIn(ch, result.stdout)
+            result, lines = self._run_final(empty, HOT_REZULTAT="URCAT", HOT_MOTIV="toate verificarile dupa au trecut")
+            self.assertEqual(result.stdout.splitlines(), ["REZULTAT: URCAT — toate verificarile dupa au trecut"])
+            result, lines = self._run_final(empty, marker=False, HOT_REZULTAT="", HOT_MOTIV="", NOTE_J="rotatia jurnalelor worker")
+            self.assertEqual(result.stdout.splitlines(), ["REZULTAT: N_A_URCAT — nimic scris pe server",
+                                                          "NOTA: [J] rotatia jurnalelor worker"])
+            self.assertEqual(result.returncode, 1)
 
     def _run_decision(self, **env):
         _, steps = _workflow_steps()

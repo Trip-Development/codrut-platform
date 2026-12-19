@@ -777,12 +777,16 @@ jobs:
           NOTE="$(printf '%s' "${NOTE_J:-}" | tr -cd 'A-Za-z0-9 .,:;=/_()-' | cut -c1-300)"
           PREVIOUS_FRONTEND_IMAGE="$(awk -F= '$1 == "FRONTEND_IMAGE" { print $2 }' "$RUNNER_TEMP/previous-images.env" 2>/dev/null || true)"
           PREVIOUS_BACKEND_IMAGE="$(awk -F= '$1 == "BACKEND_IMAGE" { print $2 }' "$RUNNER_TEMP/previous-images.env" 2>/dev/null || true)"
+          # Plicul 311: randurile NOTA: (aceleasi, filtrate) si in jurnalul jobului, dupa REZULTAT:, ca `gh run view --log` sa le vada.
+          NOTE_RANDURI=""
+          if [[ "${PASTRARE_PAS:-}" == failure ]]; then NOTE_RANDURI+="NOTA: [J] pastrarea imaginilor a picat; curatenie manuala"$'\n'; fi
+          if [[ -n "$NOTE" ]]; then NOTE_RANDURI+="NOTA: [J] ${NOTE}"$'\n'; fi
           echo "REZULTAT: ${REZ} — ${MOT}"
+          printf '%s' "$NOTE_RANDURI"
           {
             echo "REZULTAT: ${REZ} — ${MOT}"
             echo ""
-            if [[ "${PASTRARE_PAS:-}" == failure ]]; then echo "NOTA: [J] pastrarea imaginilor a picat; curatenie manuala"; fi
-            if [[ -n "$NOTE" ]]; then echo "NOTA: [J] ${NOTE}"; fi
+            printf '%s' "$NOTE_RANDURI"
             echo ""
             echo "### ${DEPLOY_ENVIRONMENT} VPS deployment"
             echo "- Release SHA: \`${RELEASE_SHA}\`"
