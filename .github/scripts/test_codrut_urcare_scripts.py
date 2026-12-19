@@ -1,4 +1,4 @@
-"""Teste pentru scripturile urcarii care se pazeste singura (plicul 308).
+"""Teste pentru scripturile urcarii care se pazeste singura (plicurile 308 si 310).
 
 `docker`, `ssh`, `curl` si `sleep` sunt falsi, pe PATH; nimic nu atinge un server sau o baza.
 Testele care cer coreutils GNU (stat -c, df -B1, sha256sum) ruleaza numai pe Linux (ca in CI).
@@ -475,12 +475,48 @@ def _after(**over):
     return _witness(**base)
 
 
+ROW_TABLES = {"questionnaire_assignments": 5, "questionnaire_responses": 6, "scoring_results": 13, "result_publications": 1}
+
+
+def _row_id(table, i):
+    return "%08d-0000-4000-8000-%012d" % (list(ROW_TABLES).index(table) + 1, i)
+
+
+def _rows(drop=(), change=(), add=(), code="0", numar_extra=0):
+    """Fisierul de randuri (plicul 310): NUMAR|<tabel>|<n> si RAND|<tabel>|<id>|<md5>, apoi `cod randuri:`.
+    drop/change/add: perechi (tabel, i); change schimba md5-ul, add adauga un id nou."""
+    lines = []
+    for table, n in ROW_TABLES.items():
+        rows = []
+        for i in range(1, n + 1):
+            if (table, i) in drop:
+                continue
+            digest = ("f" if (table, i) in change else "a") * 32
+            rows.append(f"RAND|{table}|{_row_id(table, i)}|{digest}")
+        for t, i in add:
+            if t == table:
+                rows.append(f"RAND|{table}|{_row_id(table, 100 + i)}|{'b' * 32}")
+        lines.append(f"NUMAR|{table}|{len(rows) + (numar_extra if table == 'scoring_results' else 0)}")
+        lines.extend(sorted(rows))
+    if code is not None:
+        lines.append(f"cod randuri: {code}")
+    return "\n".join(lines) + "\n"
+
+
 class VerifyTests(unittest.TestCase):
-    def _verify(self, before, after, mode="dupa", health=((0, "200"), (300, "200")), sums=True, extra_args=(), prompt_sum="1" * 64):
+    def _verify(self, before, after, mode="dupa", health=((0, "200"), (300, "200")), sums=True, extra_args=(), prompt_sum="1" * 64,
+                rows_before=None, rows_after=None):
         with tempfile.TemporaryDirectory() as tmp:
             st = Path(tmp)
             (st / "martori-inainte.txt").write_text(before, encoding="utf-8")
             (st / "martori-dupa.txt").write_text(after, encoding="utf-8")
+            # plicul 310 (CI-310-1): `_verify` scrie si fisierele de randuri; None = fisierul lipseste
+            rows_before = _rows() if rows_before is None else rows_before
+            rows_after = _rows() if rows_after is None else rows_after
+            if rows_before is not False:
+                (st / "randuri-inainte.txt").write_text(rows_before, encoding="utf-8")
+            if rows_after is not False:
+                (st / "randuri-dupa.txt").write_text(rows_after, encoding="utf-8")
             (st / "imagini-asteptate.env").write_text(f"BACKEND_IMAGE={IMG_25_B}\nFRONTEND_IMAGE={IMG_25_F}\n", encoding="utf-8")
             if sums:
                 (st / "candidat-sume.txt").write_text(
@@ -542,15 +578,92 @@ class VerifyTests(unittest.TestCase):
         self.assertDecision(result, 20, "INTOARCERE")
 
     def test_changed_people_data_stops_without_rollback(self) -> None:
-        result, motiv = self._verify(_witness(), _after(**{"MARTOR|questionnaire_responses": "6|zzz", "PIL": "12.0.0"}))
+        # plicul 310: un rand disparut din questionnaire_responses (R0 citit) bate R1-ul citit gresit
+        result, motiv = self._verify(_witness(), _after(PIL="12.0.0"),
+                                     rows_after=_rows(drop=[("questionnaire_responses", 2)]))
         self.assertDecision(result, 30, "OPRIT_R0")
         self.assertEqual(motiv, "")
-        self.assertNotIn("zzz", result.stdout)
+        self.assertIn("POARTA|R0|datele: questionnaire_responses niciun rand disparut|PICAT [CITIT]", result.stdout)
+        self.assertNotIn(_row_id("questionnaire_responses", 2), result.stdout)
 
     def test_unread_r0_with_read_r1_is_unmeasured(self) -> None:
-        result, _ = self._verify(_witness(), _after(**{"MARTOR|questionnaire_responses": None, "PIL": "12.0.0"}).replace(
-            "MARTOR|questionnaire_responses|None\n", ""))
+        # CI-310-4: [R1] citit gresit + fisierul de randuri lipsa -> NEMASURAT, niciodata INTOARCERE
+        result, motiv = self._verify(_witness(), _after(PIL="12.0.0"), rows_after=False)
         self.assertDecision(result, 40, "NEMASURAT")
+        self.assertEqual(motiv, "")
+
+    # ---- plicul 310, obs. 7 + [310-randuri-vii] = B (CI-310-3, CI-310-4) ----
+    def test_new_rows_and_new_mail_are_only_notes(self) -> None:
+        before = _witness()
+        after = _after().replace("MARTOR|email_sends|1|x", "MARTOR|email_sends|2|x")
+        result, _ = self._verify(before, after, rows_after=_rows(add=[("questionnaire_responses", 1)]))
+        self.assertDecision(result, 0, "TRECE")
+        self.assertIn("POARTA|J|datele: questionnaire_responses fara randuri noi|PICAT [CITIT]", result.stdout)
+        self.assertIn("POARTA|J|datele: email_sends fara mailuri noi|PICAT [CITIT]", result.stdout)
+        self.assertIn("POARTA|R0|datele: email_sends nu a scazut|TRECE", result.stdout)
+
+    def test_missing_assignment_stops(self) -> None:
+        result, _ = self._verify(_witness(), _after(), rows_after=_rows(drop=[("questionnaire_assignments", 1)]))
+        self.assertDecision(result, 30, "OPRIT_R0")
+        self.assertIn("POARTA|R0|datele: questionnaire_assignments niciun rand disparut|PICAT [CITIT]", result.stdout)
+
+    def test_fewer_mails_stop(self) -> None:
+        result, _ = self._verify(_witness().replace("MARTOR|email_sends|1|x", "MARTOR|email_sends|5|x"), _after())
+        self.assertDecision(result, 30, "OPRIT_R0")
+        self.assertIn("POARTA|R0|datele: email_sends nu a scazut|PICAT [CITIT]", result.stdout)
+
+    def test_non_numeric_mail_count_is_unread(self) -> None:
+        # o valoare care nu e numar (ex. „1a”) nu e o citire: NECITIT, nu OPRIT_R0
+        result, _ = self._verify(_witness(), _after().replace("MARTOR|email_sends|1|x", "MARTOR|email_sends|1a|x"))
+        self.assertDecision(result, 40, "NEMASURAT")
+        self.assertIn("POARTA|R0|datele: email_sends nu a scazut|PICAT [NECITIT]", result.stdout)
+
+    def test_one_changed_row_is_a_note(self) -> None:
+        result, _ = self._verify(_witness(), _after(), rows_after=_rows(change=[("questionnaire_responses", 3)]))
+        self.assertDecision(result, 0, "TRECE")
+        self.assertIn("POARTA|J|datele: questionnaire_responses randuri existente neschimbate|PICAT [CITIT]", result.stdout)
+
+    def test_ten_changed_rows_are_notes_eleven_stop(self) -> None:
+        ten = [("scoring_results", i) for i in range(1, 11)]
+        result, _ = self._verify(_witness(), _after(), rows_after=_rows(change=ten))
+        self.assertDecision(result, 0, "TRECE")
+        eleven = [("scoring_results", i) for i in range(1, 12)]
+        result, motiv = self._verify(_witness(), _after(), rows_after=_rows(change=eleven))
+        self.assertDecision(result, 30, "OPRIT_R0")
+        self.assertIn("POARTA|R0|datele: scoring_results fara schimbari in masa|PICAT [CITIT]", result.stdout)
+        self.assertEqual(motiv, "")
+
+    def test_mass_change_of_assignments_is_only_a_note(self) -> None:
+        rows = dict(ROW_TABLES)
+        rows["questionnaire_assignments"] = 12
+        old = dict(ROW_TABLES)
+        ROW_TABLES.clear(); ROW_TABLES.update(rows)
+        try:
+            before = _rows()
+            after = _rows(change=[("questionnaire_assignments", i) for i in range(1, 12)])
+        finally:
+            ROW_TABLES.clear(); ROW_TABLES.update(old)
+        result, _ = self._verify(_witness(), _after(), rows_before=before, rows_after=after)
+        self.assertDecision(result, 0, "TRECE")
+        self.assertIn("POARTA|J|datele: questionnaire_assignments schimbari in masa|PICAT [CITIT]", result.stdout)
+
+    def test_rows_file_problems_are_unread(self) -> None:
+        cases = {
+            "lipsa": False,
+            "gol": "",
+            "cod 1": _rows(code="1"),
+            "fara cod": _rows(code=None),
+            "numar diferit": _rows(numar_extra=1),
+        }
+        for name, rows in cases.items():
+            with self.subTest(name=name):
+                result, motiv = self._verify(_witness(), _after(), rows_after=rows)
+                self.assertDecision(result, 40, "NEMASURAT")
+                self.assertEqual(motiv, "")
+
+    def test_identical_loop_keeps_only_the_settings(self) -> None:
+        text = (SCRIPTS / "codrut_verify_after_deploy.sh").read_text(encoding="utf-8")
+        self.assertIn("for m in company_projects_show_results practice_max_sessions; do", text)
 
     def test_empty_after_file_is_unmeasured(self) -> None:
         result, _ = self._verify(_witness(), "")
@@ -596,8 +709,11 @@ class VerifyTests(unittest.TestCase):
         self.assertDecision(result, 50, "LIVE_JOS")
 
     def test_r0_mode_data_change(self) -> None:
-        result, _ = self._verify(_witness(), _witness(**{"MARTOR|questionnaire_responses": "6|zzz"}), mode="r0")
+        # plicul 310: in modul r0 aceleasi porti [R0] pe randuri
+        result, _ = self._verify(_witness(), _witness(), mode="r0", rows_after=_rows(drop=[("scoring_results", 1)]))
         self.assertDecision(result, 30, "OPRIT_R0")
+        result, _ = self._verify(_witness(), _witness(), mode="r0", rows_after=_rows(add=[("scoring_results", 1)]))
+        self.assertDecision(result, 0, "TRECE")
 
     def test_r0_mode_clean(self) -> None:
         result, _ = self._verify(_witness(), _witness(), mode="r0")
@@ -695,17 +811,48 @@ class WitnessTests(unittest.TestCase):
         box = _Sandbox(_state())
         try:
             (box.work / ".env").write_text(f"SECRET=nu-se-tipareste\nBACKEND_IMAGE={IMG_24_B}\n")
+            known = _row_id("questionnaire_responses", 1)
+            state = box.state()
+            state["containers"]["db1"]["psql"] = [MARTORI + _rows().replace("cod randuri: 0\n", "")]
+            box.state_path.write_text(json.dumps(state), encoding="utf-8")
             result = box.run("codrut_capture_witnesses.sh", "inainte", str(box.stare))
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertRegex(result.stdout.strip(), r"^scris \S+/martori-inainte\.txt [0-9a-f]{64}$")
+            lines = result.stdout.strip().splitlines()
+            self.assertEqual(len(lines), 2, result.stdout)
+            self.assertRegex(lines[0], r"^scris \S+/martori-inainte\.txt [0-9a-f]{64}$")
+            self.assertRegex(lines[1], r"^scris \S+/randuri-inainte\.txt [0-9a-f]{64}$")
+            self.assertNotIn(known, result.stdout + result.stderr)
             out = box.stare / "martori-inainte.txt"
             self.assertEqual(stat.S_IMODE(out.stat().st_mode), 0o600)
             text = out.read_text()
             self.assertIn("BAZA|image_id|" + PG_ID, text)
             self.assertIn("ENV|env|BACKEND_IMAGE=" + IMG_24_B, text)
             self.assertNotIn("nu-se-tipareste", text)
+            self.assertNotIn("RAND|", text)
+            rows = box.stare / "randuri-inainte.txt"
+            self.assertEqual(stat.S_IMODE(rows.stat().st_mode), 0o600)
+            rows_text = rows.read_text()
+            self.assertIn("RAND|questionnaire_responses|" + known, rows_text)
+            self.assertIn("NUMAR|scoring_results|13", rows_text)
+            self.assertTrue(rows_text.endswith("cod randuri: 0\n"), rows_text[-60:])
         finally:
             box.close()
+
+
+class WitnessTextTests(unittest.TestCase):
+    def test_rows_are_read_in_one_repeatable_read_transaction(self) -> None:
+        text = (SCRIPTS / "codrut_capture_witnesses.sh").read_text(encoding="utf-8")
+        self.assertEqual(text.count("begin transaction isolation level repeatable read read only;"), 1)
+        self.assertNotIn("begin transaction read only;", text)
+        for table in ROW_TABLES:
+            self.assertIn(f"'NUMAR|{table}|'", text)
+            self.assertIn(f"'RAND|{table}|'", text)
+        self.assertIn("(to_jsonb(t) - 'updated_at')", text.split("'RAND|result_publications|'")[1].splitlines()[0])
+        self.assertIn('echo "cod randuri: $', text)
+
+
+def _step_header(block):
+    return block.split("\n        run: |")[0]
 
 
 def _workflow_steps():
@@ -742,46 +889,178 @@ class WorkflowStructureTests(unittest.TestCase):
             self.assertNotRegex(body, r"(?m)^[^#]*\blogs --tail")
 
     def test_result_line_and_timeout(self) -> None:
+        # plicul 310 (obs. 9): jobul are 70 de minute; pasul final ramane ultimul si scrie primul rand
         text, steps = _workflow_steps()
-        self.assertIn("timeout-minutes: 45", text)
+        self.assertIn("\n    timeout-minutes: 70\n", text)
+        self.assertNotIn("timeout-minutes: 45", text)
         block, run = steps["Deploy result"]
         self.assertIn("if: always()", block)
         self.assertIn('{\n  echo "REZULTAT: ${REZ} — ${MOT}"', run)
-        self.assertIn('[[ "$REZ" == URCAT ]]', run)
+        self.assertEqual(run.rstrip().splitlines()[-1], '[[ "$REZ" == URCAT ]]')
 
-    def _run_result(self, **env):
+    def _run_final(self, cwd, marker=True, **env):
         _, steps = _workflow_steps()
         _, run = steps["Deploy result"]
         with tempfile.TemporaryDirectory() as tmp:
             summary = Path(tmp) / "summary.md"
-            (Path(tmp) / "codrut-etapa.txt").write_text("copia-bazei\n")
+            if marker:
+                (Path(tmp) / "codrut-stare-creata").write_text("")
             full = {**os.environ, "RUNNER_TEMP": tmp, "GITHUB_STEP_SUMMARY": str(summary),
                     "CODRUT_PUBLIC_APP_URL": "https://x.example", "DEPLOY_ENVIRONMENT": "prod",
                     "RELEASE_SHA": "abc", "FRONTEND_IMAGE": "f", "BACKEND_IMAGE": "b", **env}
-            result = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", run], check=False, capture_output=True, text=True, env=full, timeout=30)
-            return result, summary.read_text(encoding="utf-8").splitlines()[0]
+            result = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", run], check=False,
+                                    capture_output=True, text=True, env=full, timeout=30, cwd=cwd)
+            return result, summary.read_text(encoding="utf-8").splitlines()
+
+    def test_final_step_without_decision_and_without_checkout(self) -> None:
+        # §4.A.3: rezerva in linie, fara niciun fisier din checkout
+        with tempfile.TemporaryDirectory() as empty:
+            result, lines = self._run_final(empty, marker=True, HOT_REZULTAT="", HOT_MOTIV="")
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(lines[0], "REZULTAT: NEMASURAT — hotararea necitita")
+            result, lines = self._run_final(empty, marker=False, HOT_REZULTAT="", HOT_MOTIV="")
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(lines[0], "REZULTAT: N_A_URCAT — nimic scris pe server")
+            result, lines = self._run_final(empty, HOT_REZULTAT="ALTCEVA", HOT_MOTIV="x")
+            self.assertEqual(lines[0], "REZULTAT: NEMASURAT — hotararea necitita")
+
+    def test_final_step_urcat_with_failed_retention_stays_green(self) -> None:
+        with tempfile.TemporaryDirectory() as empty:
+            result, lines = self._run_final(empty, HOT_REZULTAT="URCAT", HOT_MOTIV="toate verificarile dupa au trecut",
+                                            PASTRARE_PAS="failure", NOTE_J="datele: questionnaire_responses fara randuri noi")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(lines[0], "REZULTAT: URCAT — toate verificarile dupa au trecut")
+            self.assertEqual(lines[2], "NOTA: [J] pastrarea imaginilor a picat; curatenie manuala")
+            self.assertIn("NOTA: [J] datele: questionnaire_responses fara randuri noi", lines)
+            result, lines = self._run_final(empty, HOT_REZULTAT="OPRIT_R0", HOT_MOTIV="datele: x niciun rand disparut")
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(lines[0], "REZULTAT: OPRIT_R0 — datele: x niciun rand disparut")
+
+    def _run_decision(self, **env):
+        _, steps = _workflow_steps()
+        _, run = steps["Decide the result"]
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "output"
+            (Path(tmp) / "codrut-etapa.txt").write_text("copia-bazei\n")
+            (Path(tmp) / "codrut-etapa-schimbare.txt").write_text("sanatatea-interna\n")
+            full = {**os.environ, "RUNNER_TEMP": tmp, "GITHUB_OUTPUT": str(out), **env}
+            result = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", run], check=False,
+                                    capture_output=True, text=True, env=full, timeout=30, cwd=REPOSITORY_ROOT)
+            outputs = dict(l.split("=", 1) for l in out.read_text().splitlines() if "=" in l) if out.exists() else {}
+            saved = (Path(tmp) / "codrut-rezultat.txt").read_text() if (Path(tmp) / "codrut-rezultat.txt").exists() else ""
+            return result, outputs, saved
 
     def test_result_mapping(self) -> None:
+        # §4.A.2: pasul `hotarare` da aceleasi iesiri ca scriptul
         cases = [
-            (dict(RAMURA="nimic", DECIZIE="N_A_URCAT", PREGATIRE="failure"), 1, "REZULTAT: N_A_URCAT — pasul copia-bazei"),
-            (dict(RAMURA="r0", DECIZIE="TRECE"), 1, "REZULTAT: N_A_URCAT — baza a fost repornita si verificata"),
-            (dict(RAMURA="r0", DECIZIE="LIVE_JOS"), 1, "REZULTAT: LIVE_JOS"),
-            (dict(RAMURA="dupa", DECIZIE="TRECE"), 0, "REZULTAT: URCAT"),
-            (dict(RAMURA="dupa", DECIZIE="OPRIT_R0", MOTIV="datele"), 1, "REZULTAT: OPRIT_R0"),
-            (dict(RAMURA="dupa", DECIZIE="INTOARCERE", INTOARCERE="INTORS"), 1, "REZULTAT: INTORS"),
-            (dict(RAMURA="dupa", DECIZIE="INTOARCERE", INTOARCERE="INTORS_NECITIT"), 1, "REZULTAT: INTORS — sanatatea necitita"),
-            (dict(RAMURA="dupa", DECIZIE="INTOARCERE", INTOARCERE="OPRIT_R0", INTOARCERE_COD="13"), 1, "REZULTAT: OPRIT_R0"),
-            (dict(RAMURA="dupa", DECIZIE="INTOARCERE", INTOARCERE=""), 1, "REZULTAT: NEMASURAT"),
-            (dict(RAMURA="necitit", DECIZIE="NEMASURAT"), 1, "REZULTAT: NEMASURAT"),
-            (dict(RAMURA="", DECIZIE=""), 1, "REZULTAT: NEMASURAT"),
+            dict(RAMURA="nimic", DECIZIE="N_A_URCAT", PREGATIRE="failure"),
+            dict(RAMURA="dupa", DECIZIE="TRECE", SCHIMBARE="success"),
+            dict(RAMURA="dupa", DECIZIE="TRECE", SCHIMBARE="failure"),
+            dict(RAMURA="dupa", DECIZIE="OPRIT_R0", MOTIV="datele: x"),
+            dict(RAMURA="dupa", DECIZIE="INTOARCERE", INTOARCERE="LIVE_JOS", INTOARCERE_COD="7"),
+            dict(RAMURA="", DECIZIE=""),
         ]
-        for env, code, first in cases:
+        for env in cases:
             with self.subTest(env=env):
-                result, line = self._run_result(**env)
-                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
-                self.assertTrue(line.startswith(first), line)
+                result, outputs, saved = self._run_decision(**env)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                direct = _rezultat(ETAPA="copia-bazei", ETAPA_SCHIMBARE="sanatatea-interna", **env)
+                self.assertEqual(outputs.get("rezultat"), direct["REZULTAT"][0])
+                self.assertEqual(outputs.get("motiv"), direct["REZULTAT"][1])
+                self.assertEqual(outputs.get("pastrare"), direct["PASTRARE"][0])
+                self.assertIn("REZULTAT|", saved)
 
-    def _run_step(self, name, fake_ssh, curl_codes=("200",), stare_created=True, **env):
+    def test_step_structure(self) -> None:
+        # §4.A.4 + CI-310-6
+        text, steps = _workflow_steps()
+        names = list(steps)
+        self.assertEqual(names[-1], "Deploy result")
+        start = names.index("Checkout Repository")
+        job = int(re.search(r"\n    timeout-minutes: (\d+)\n", text).group(1))
+        total = 0
+        for name in names[start:]:
+            header = _step_header(steps[name][0])
+            m = re.search(r"\n        timeout-minutes: (\d+)\n", header + "\n")
+            self.assertIsNotNone(m, name)
+            total += int(m.group(1))
+            if name in ("Checkout Repository", "Deploy result"):
+                self.assertNotIn("continue-on-error", header, name)
+            else:
+                self.assertIn("\n        continue-on-error: true", header, name)
+        self.assertIn("\n        if: always()", _step_header(steps["Deploy result"][0]))
+        self.assertLessEqual(total + 5, job)
+        retention = _step_header(steps["Retain images after a verified deploy"][0])
+        self.assertIn("steps.hotarare.outputs.pastrare == 'DA'", retention)
+        self.assertNotIn("steps.verificare.outputs.decizie", retention)
+        self.assertIn("\n        id: pastrare", retention)
+        decision = _step_header(steps["Decide the result"][0])
+        self.assertIn("\n        id: hotarare", decision)
+        self.assertIn("\n        if: always()", decision)
+        self.assertIn("SCHIMBARE: ${{ steps.schimbare.outcome }}", decision)
+        self.assertIn("PREGATIRE: ${{ steps.pregatire.outcome }}", decision)
+        self.assertNotIn(".conclusion", text)
+        self.assertEqual(text.count("timeout-minutes"), 9)
+        self.assertEqual(text.count("continue-on-error: true"), 6)
+
+    def test_retention_failure_is_visible(self) -> None:
+        # CI-310-7
+        _, steps = _workflow_steps()
+        _, run = steps["Retain images after a verified deploy"]
+        self.assertRegex(run, r'image retention needs manual cleanup\." >&2\n\s*exit 1\n')
+
+    SSH_CHANGE = textwrap.dedent("""\
+        cmd="${@: -1}"
+        case "$cmd" in
+          *"bash -se"*) cat >/dev/null; printf 'ETAPA|mutarea-env\\nceva\\nETAPA|pornirea-serviciilor\\n'; exit "${SSH1_RC:-0}" ;;
+          *assert_codrut_release*) exit "${SSH2_RC:-0}" ;;
+        esac
+        """)
+
+    def test_change_step_names_its_stage(self) -> None:
+        # §4.A.5 + CI-310-2
+        _, steps = _workflow_steps()
+        _, run = steps["Cut over and start candidate"]
+        for name in ("mutarea-env", "pornirea-serviciilor", "imaginile-serviciilor", "sanatatea-serviciilor",
+                     "sanatatea-interna", "assert-release", "sanatatea-publica"):
+            self.assertIn(name, run)
+        self.assertNotIn("< <(", run)
+        self.assertIn('assert_bounded_log_config "$service" || echo "NOTA|J|rotatia jurnalelor $service" >>"${STARE}/note-schimbare.txt"', run)
+        fail_curl = '#!/bin/bash\nexit 22\n'
+        for env, curl, expected_rc, stage, sleeps_expected in (
+            (dict(SSH1_RC="1"), None, "fail", "pornirea-serviciilor", 0),
+            (dict(SSH1_RC="255"), None, "fail", "pornirea-serviciilor", 0),
+            (dict(SSH2_RC="1"), None, "fail", "assert-release", 0),
+            ({}, fail_curl, "fail", "sanatatea-publica", 29),
+            ({}, None, "ok", "sanatatea-publica", 0),
+        ):
+            with self.subTest(env=env, curl=bool(curl)):
+                result, _, sleeps, etapa = self._run_step("Cut over and start candidate", self.SSH_CHANGE,
+                                                          curl_script=curl, want_stage=True,
+                                                          BACKEND_IMAGE="b", FRONTEND_IMAGE="f", **env)
+                if expected_rc == "ok":
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(etapa, stage)
+                self.assertEqual(sleeps, sleeps_expected)
+                self.assertNotIn("ETAPA|", result.stdout)
+
+    def test_obs11_single_key_block_and_private_migration_log(self) -> None:
+        # §4.A.8 + CI-310-5
+        text, steps = _workflow_steps()
+        self.assertEqual(text.count("ssh-keyscan"), 1)
+        _, run = steps["Prepare deploy (gates, backup, witnesses)"]
+        self.assertEqual(run.count("set -euo pipefail"), 2)  # pasul si scriptul de pe server
+        for cmd in ("backend alembic upgrade head", "backend python -m codrut.tools.reconcile_result_publications"):
+            self.assertIn(cmd + ' </dev/null >>"${STARE}/jurnal-migrare.txt" 2>&1', run)
+        create = run.index(': >"${STARE}/jurnal-migrare.txt"')
+        chmod = run.index('chmod 600 "${STARE}/jurnal-migrare.txt"')
+        first = run.index('>>"${STARE}/jurnal-migrare.txt"')
+        self.assertLess(create, first)
+        self.assertLess(chmod, first)
+        self.assertIn("migrarea: gata; jurnalul e pe server, in ${STARE}", run)
+
+    def _run_step(self, name, fake_ssh, curl_codes=("200",), stare_created=True, curl_script=None, want_stage=False, **env):
         _, steps = _workflow_steps()
         _, run = steps[name]
         with tempfile.TemporaryDirectory() as tmp:
@@ -792,6 +1071,8 @@ class WorkflowStructureTests(unittest.TestCase):
             (t / "curl-codes").write_text("\n".join(curl_codes) + "\n")
             _write_executable(b / "curl", '#!/bin/bash\nf="$(dirname "$0")/../curl-codes"\nc=$(head -1 "$f"); '
                                           'tail -n +2 "$f" > "$f.n"; [ -s "$f.n" ] && mv "$f.n" "$f" || rm -f "$f.n"; printf %s "$c"\n')
+            if curl_script is not None:
+                _write_executable(b / "curl", curl_script)
             _write_executable(b / "sleep", "#!/bin/sh\necho sleep >> \"$(dirname \"$0\")/../sleeps\"\n")
             if stare_created:
                 (t / "codrut-stare-creata").write_text("")
@@ -802,6 +1083,9 @@ class WorkflowStructureTests(unittest.TestCase):
             result = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", run], check=False, capture_output=True, text=True, env=full, timeout=30)
             outputs = dict(l.split("=", 1) for l in out.read_text().splitlines() if "=" in l) if out.exists() else {}
             sleeps = (t / "sleeps").read_text().count("sleep") if (t / "sleeps").exists() else 0
+            if want_stage:
+                f = t / "codrut-etapa-schimbare.txt"
+                return result, outputs, sleeps, f.read_text().strip() if f.exists() else ""
             return result, outputs, sleeps
 
     SSH_VERIFY = textwrap.dedent("""\
@@ -843,6 +1127,16 @@ class WorkflowStructureTests(unittest.TestCase):
         self.assertEqual(outputs, {"ramura": "nimic", "decizie": "N_A_URCAT"})
         self.assertEqual(sleeps, 0)
 
+    def test_verification_names_the_note_gates(self) -> None:
+        # CI-310-3 (c): iesirea `note` = numele portilor [J] picate, filtrate
+        env = dict(SEMN_BAZA="DA", SEMN_CUTOVER="DA", MOTIVUL="NU", VERIFY_RC="0",
+                   VERIFY_OUT="POARTA|J|datele: email_sends fara mailuri noi|PICAT [CITIT]\\n"
+                              "POARTA|J|1d worker Traceback = 0|TRECE\\n"
+                              "POARTA|J|datele: questionnaire_responses fara randuri noi|PICAT [CITIT]\\nDECIZIE|TRECE|2\\n")
+        _, outputs, _ = self._run_step("Verify after deploy", self.SSH_VERIFY, **env)
+        self.assertEqual(outputs.get("decizie"), "TRECE")
+        self.assertEqual(outputs.get("note"), "datele: email_sends fara mailuri noi; datele: questionnaire_responses fara randuri noi")
+
     def test_a_late_bad_reading_gets_a_third_reading(self) -> None:
         env = dict(SEMN_BAZA="DA", SEMN_CUTOVER="DA", VERIFY_OUT="DECIZIE|TRECE|0\\n", VERIFY_RC="0", MOTIVUL="NU")
         _, _, sleeps = self._run_step("Verify after deploy", self.SSH_VERIFY, curl_codes=("200", "503", "200"), **env)
@@ -863,6 +1157,97 @@ class WorkflowStructureTests(unittest.TestCase):
             with self.subTest(rc=rc, codes=codes):
                 _, outputs, _ = self._run_step("Automatic rollback", ssh, curl_codes=codes, RB_OUT=out, RB_RC=rc)
                 self.assertEqual(outputs.get("rezultat"), expected)
+
+
+def _rezultat(**env):
+    full = {k: v for k, v in os.environ.items() if k not in (
+        "PREGATIRE", "SCHIMBARE", "ETAPA", "ETAPA_SCHIMBARE", "RAMURA", "DECIZIE", "MOTIV", "INTOARCERE", "INTOARCERE_COD")}
+    full.update(env)
+    result = subprocess.run(["bash", str(SCRIPTS / "codrut_rezultat.sh")], check=False, capture_output=True, text=True,
+                            env=full, timeout=30)
+    out = {}
+    for line in result.stdout.splitlines():
+        k, _, rest = line.partition("|")
+        out[k] = rest.split("|", 1) if k == "REZULTAT" else [rest]
+    out["_rc"] = result.returncode
+    out["_lines"] = result.stdout.splitlines()
+    return out
+
+
+class ResultScriptTests(unittest.TestCase):
+    # §3.6 / §4.A.1 (CI-308-9, completat de 310)
+    TABLE = [
+        (dict(RAMURA="nimic", DECIZIE="N_A_URCAT", ETAPA="copia-bazei"), "N_A_URCAT", "pasul copia-bazei nu a trecut; nimic schimbat pe live", "NU"),
+        (dict(RAMURA="nimic", DECIZIE="ORICE", ETAPA="imaginile"), "N_A_URCAT", "pasul imaginile nu a trecut; nimic schimbat pe live", "NU"),
+        (dict(RAMURA="", DECIZIE="N_A_URCAT", ETAPA=""), "N_A_URCAT", "pasul necunoscut nu a trecut; nimic schimbat pe live", "NU"),
+        (dict(RAMURA="r0", DECIZIE="TRECE", ETAPA="migrarea"), "N_A_URCAT", "baza a fost repornita si verificata (pasul migrarea)", "NU"),
+        (dict(RAMURA="r0", DECIZIE="OPRIT_R0", MOTIV="datele: x niciun rand disparut"), "OPRIT_R0", "baza atinsa fara schimbare; datele: x niciun rand disparut", "NU"),
+        (dict(RAMURA="r0", DECIZIE="LIVE_JOS"), "LIVE_JOS", "baza atinsa fara schimbare; sanatatea publica picata", "NU"),
+        (dict(RAMURA="dupa", DECIZIE="TRECE", SCHIMBARE="success"), "URCAT", "toate verificarile dupa au trecut", "DA"),
+        (dict(RAMURA="dupa", DECIZIE="OPRIT_R0", MOTIV="datele: y"), "OPRIT_R0", "datele: y; fara intoarcere", "NU"),
+        (dict(RAMURA="dupa", DECIZIE="INTOARCERE", INTOARCERE="INTORS", MOTIV="sanatatea publica"), "INTORS", "sanatatea publica", "NU"),
+        (dict(RAMURA="dupa", DECIZIE="INTOARCERE", INTOARCERE="INTORS_NECITIT", MOTIV="z"), "INTORS", "sanatatea necitita; z", "NU"),
+        (dict(RAMURA="dupa", DECIZIE="NEMASURAT", MOTIV="poarta q"), "NEMASURAT", "poarta q", "NU"),
+        (dict(RAMURA="necitit", DECIZIE="NEMASURAT"), "NEMASURAT", "verificarea fara rezultat citit", "NU"),
+        (dict(RAMURA="", DECIZIE=""), "NEMASURAT", "verificarea fara rezultat citit", "NU"),
+        (dict(RAMURA="dupa", DECIZIE="INTOARCERE", INTOARCERE=""), "NEMASURAT", "intoarcerea fara rezultat citit", "NU"),
+        (dict(RAMURA="dupa", DECIZIE="INTOARCERE", INTOARCERE="NEMASURAT", INTOARCERE_COD="255"), "NEMASURAT", "intoarcerea fara rezultat citit", "NU"),
+    ]
+
+    def test_table(self) -> None:
+        for env, rez, motiv, pastrare in self.TABLE:
+            with self.subTest(env=env):
+                out = _rezultat(**env)
+                self.assertEqual(out["_rc"], 0, out)
+                self.assertEqual(len(out["_lines"]), 3, out)
+                self.assertEqual(out["REZULTAT"], [rez, motiv])
+                self.assertEqual(out["PASTRARE"], [pastrare])
+                self.assertEqual(out["IESIRE"], ["0" if rez == "URCAT" else "1"])
+
+    def test_urcat_only_with_a_successful_change(self) -> None:
+        for schimbare in ("failure", "cancelled", "skipped", ""):
+            with self.subTest(schimbare=schimbare):
+                out = _rezultat(RAMURA="dupa", DECIZIE="TRECE", SCHIMBARE=schimbare, ETAPA_SCHIMBARE="sanatatea-interna")
+                self.assertEqual(out["REZULTAT"], ["NEMASURAT", "pasul schimbare a picat (etapa sanatatea-interna); "
+                                                   "verificarea de dupa a trecut; imaginile nepastrate"])
+                self.assertEqual(out["PASTRARE"], ["NU"])
+                self.assertEqual(out["IESIRE"], ["1"])
+
+    def test_rollback_codes(self) -> None:
+        for cod in ("7", "8", "9", "12"):
+            out = _rezultat(RAMURA="dupa", DECIZIE="INTOARCERE", INTOARCERE="LIVE_JOS", INTOARCERE_COD=cod)
+            self.assertEqual(out["REZULTAT"], ["LIVE_JOS", f"intoarcerea (cod {cod}) sau sanatatea de dupa ea a picat"])
+        for cod in ("3", "4", "5", "6", "10", "11", "13", "14"):
+            out = _rezultat(RAMURA="dupa", DECIZIE="INTOARCERE", INTOARCERE="OPRIT_R0", INTOARCERE_COD=cod)
+            self.assertEqual(out["REZULTAT"], ["OPRIT_R0", f"intoarcerea nu a pornit (cod {cod}); candidatul ramane pe live"])
+
+    def test_inputs_are_narrowed(self) -> None:
+        # CI-310-2: etapa schimbarii numai din cele 7 nume, codul intoarcerii numai cifre
+        out = _rezultat(RAMURA="dupa", DECIZIE="TRECE", SCHIMBARE="failure", ETAPA_SCHIMBARE="rm -rf /; x")
+        self.assertIn("(etapa necunoscuta)", out["REZULTAT"][1])
+        out = _rezultat(RAMURA="dupa", DECIZIE="INTOARCERE", INTOARCERE="LIVE_JOS", INTOARCERE_COD="7; echo x")
+        self.assertEqual(out["REZULTAT"][1], "intoarcerea (cod necitit) sau sanatatea de dupa ea a picat")
+
+    def test_reason_carries_no_read_values(self) -> None:
+        out = _rezultat(RAMURA="dupa", DECIZIE="OPRIT_R0", MOTIV="datele: x; ion.popescu@exemplu.ro 4815162342 $(id) `x`")
+        motiv = out["REZULTAT"][1]
+        self.assertNotIn("@", motiv)
+        self.assertNotIn("exemplu", motiv)
+        self.assertNotRegex(motiv, r"\d{3,}")
+        self.assertNotIn("$", motiv)
+        self.assertNotIn("`", motiv)
+        self.assertTrue(motiv.startswith("datele: x"))
+
+    def test_bad_input_form_exits_two(self) -> None:
+        out = _rezultat(RAMURA="dupa|TRECE", DECIZIE="TRECE", SCHIMBARE="success")
+        self.assertEqual(out["_rc"], 2)
+        self.assertNotIn("REZULTAT", out)
+
+    def test_script_has_no_network(self) -> None:
+        text = (SCRIPTS / "codrut_rezultat.sh").read_text(encoding="utf-8")
+        body = re.sub(r"(?m)^\s*#.*$", "", text)
+        for word in ("ssh", "curl", "scp", "docker"):
+            self.assertNotRegex(body, rf"\b{word}\b")
 
 
 if __name__ == "__main__":
