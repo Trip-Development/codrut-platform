@@ -36,7 +36,7 @@ jobs:
   deploy:
     name: Deploy to VPS
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 70
     environment: ${{ inputs.environment }}
     steps:
       - name: Guard Production Deployment Ref
@@ -58,9 +58,20 @@ jobs:
           fi
 
       - name: Checkout Repository
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Deploy via SSH
+
+      # Plicul 308: urcarea se pazeste singura. Pasii: pregatire (porti, copia bazei, martorii; nimic schimbat pe live
+      # pana la migrare) -> schimbare (CUTOVER) -> verificare (citeste singura semnele) -> intoarcere (numai la [R1] citit)
+      # -> retinerea imaginilor (numai dupa TRECE) -> un rand REZULTAT. Jurnalele aplicatiei raman pe server (600).
+      # Plicul 310: hotararea intr-un singur loc (codrut_rezultat.sh, pasul `hotarare`); URCAT numai cu schimbarea
+      # reusita SI verificarea trecuta; pastrarea numai dupa URCAT; fiecare pas are limita lui, iar „Deploy result”
+      # e ultimul pas (suma limitelor + 5 <= limita jobului), deci randul REZULTAT nu poate lipsi.
+      - name: Prepare deploy (gates, backup, witnesses)
+        id: pregatire
+        continue-on-error: true
+        timeout-minutes: 15
         env:
           DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
           APP_ENVIRONMENT: ${{ inputs.app_environment }}
@@ -96,6 +107,8 @@ jobs:
           CODRUT_LEGACY_CAMPAIGN_CONTACT_OWNER_ID: ${{ vars.CODRUT_LEGACY_CAMPAIGN_CONTACT_OWNER_ID }}
         run: |
           set -euo pipefail
+          etapa() { printf '%s\n' "$1" >"$RUNNER_TEMP/codrut-etapa.txt"; }
+          etapa verificarile-locale
 
           required_vars=(
             SSH_PRIVATE_KEY
@@ -182,23 +195,78 @@ jobs:
           DERIVED_DB_VOLUME_PATH="${CODRUT_DB_VOLUME_PATH%/}/postgres-data"
           DEPLOY_DIR="${CODRUT_DEPLOY_DIR:-/opt/codrut-platform}"
           COMPOSE_PROJECT_NAME_VALUE="${CODRUT_COMPOSE_PROJECT_NAME:-codrut-platform}"
+          STARE="/opt/codrut-backups/urcare-${RELEASE_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          printf '%s\n' "$STARE" >"$RUNNER_TEMP/codrut-stare-dir.txt"
 
-          ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" "mkdir -p ${DEPLOY_DIR}"
+          # Sumele candidatului, din checkout (CI-308-5); comparate dupa urcare cu cele din container.
+          sume_cod="$(awk -F= '$1 == "EXPECT_SUME_COD" { print substr($0, index($0, "=") + 1) }' .github/release-expectations.env)"
+          {
+            ( cd backend/src/codrut/modules/practice/prompts \
+              && find . -type f \( -name '*.md' -o -name '*.txt' -o -name '*.py' \) -not -path '*/__pycache__/*' | LC_ALL=C sort \
+              | while IFS= read -r f; do printf 'candidat|prompts/%s|%s\n' "${f#./}" "$(sha256sum "$f" | cut -d' ' -f1)"; done )
+            for rel in $sume_cod; do
+              if [[ -f "backend/src/codrut/$rel" ]]; then s="$(sha256sum "backend/src/codrut/$rel" | cut -d' ' -f1)"; else s=LIPSESTE; fi
+              printf 'candidat|cod/%s|%s\n' "$rel" "$s"
+            done
+            for f in backend/migrations/versions/*.py; do
+              printf 'candidat|migratii/%s|%s\n' "$(basename "$f")" "$(sha256sum "$f" | cut -d' ' -f1)"
+            done
+          } >"$RUNNER_TEMP/candidat-sume.txt"
+          printf 'BACKEND_IMAGE=%s\nFRONTEND_IMAGE=%s\n' "$BACKEND_IMAGE" "$FRONTEND_IMAGE" >"$RUNNER_TEMP/imagini-asteptate.env"
+          printf '%s\n' "$RELEASE_SHA" >"$RUNNER_TEMP/release.txt"
+
+          etapa scripturile
+          ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" \
+            "mkdir -p ${DEPLOY_DIR} && umask 077 && mkdir -p /opt/codrut-backups '${STARE}' && chmod 700 /opt/codrut-backups '${STARE}'"
+          touch "$RUNNER_TEMP/codrut-stare-creata"
+          # Intai NUMAI scripturile (fara compose.yaml): portile de mai jos nu folosesc compose.
           scp -i ~/.ssh/id_rsa \
-            compose.yaml \
-            compose.prod.yaml \
             .github/scripts/check_vps_capacity.sh \
             .github/scripts/capture_codrut_rollback.sh \
             .github/scripts/assert_codrut_release.sh \
             .github/scripts/monitor_load_proof_runtime.sh \
             .github/scripts/retain_codrut_images.sh \
+            .github/scripts/codrut_db_gate.sh \
+            .github/scripts/codrut_backup_before_deploy.sh \
+            .github/scripts/codrut_capture_witnesses.sh \
+            .github/scripts/codrut_verify_after_deploy.sh \
+            .github/scripts/codrut_auto_rollback.sh \
+            .github/release-expectations.env \
             "$SSH_USER@$HETZNER_VPS_IP:${DEPLOY_DIR}/"
           ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" \
             "chmod 0755 '${DEPLOY_DIR}'/*.sh"
+          scp -i ~/.ssh/id_rsa \
+            "$RUNNER_TEMP/candidat-sume.txt" \
+            "$RUNNER_TEMP/imagini-asteptate.env" \
+            "$RUNNER_TEMP/release.txt" \
+            "$SSH_USER@$HETZNER_VPS_IP:${STARE}/"
 
+          etapa poarta-bazei
+          ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" \
+            "cd '${DEPLOY_DIR}' && bash ./codrut_db_gate.sh '${STARE}' --proiect '${COMPOSE_PROJECT_NAME_VALUE}'"
+
+          etapa punctul-de-intoarcere
           ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" \
             "cd '${DEPLOY_DIR}' && bash ./capture_codrut_rollback.sh previous-images.env .env.rollback"
           scp -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP:${DEPLOY_DIR}/previous-images.env" "$RUNNER_TEMP/previous-images.env"
+
+          etapa locul-liber
+          ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" \
+            "cd '${DEPLOY_DIR}' && bash ./check_vps_capacity.sh preflight / 85 8"
+
+          etapa copia-bazei
+          ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" \
+            "cd '${DEPLOY_DIR}' && bash ./codrut_backup_before_deploy.sh /opt/codrut-backups '${RELEASE_SHA}' --stare '${STARE}' --proiect '${COMPOSE_PROJECT_NAME_VALUE}'"
+
+          etapa martorii-inainte
+          ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" \
+            "cd '${DEPLOY_DIR}' && bash ./codrut_capture_witnesses.sh inainte '${STARE}' --proiect '${COMPOSE_PROJECT_NAME_VALUE}'"
+
+          etapa fisierele-compose
+          scp -i ~/.ssh/id_rsa \
+            compose.yaml \
+            compose.prod.yaml \
+            "$SSH_USER@$HETZNER_VPS_IP:${DEPLOY_DIR}/"
 
           umask 077
           cat > "$RUNNER_TEMP/app.env" <<EOF
@@ -240,9 +308,8 @@ jobs:
           EOF
           sed -i 's/^          //' "$RUNNER_TEMP/app.env"
 
-          ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" \
-            "cd '${DEPLOY_DIR}' && bash ./check_vps_capacity.sh preflight / 85 8"
-          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" "docker login ghcr.io -u ${{ github.actor }} --password-stdin"
+          etapa imaginile
+          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" "docker login ghcr.io -u ${GITHUB_ACTOR} --password-stdin"
           ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" \
             "docker pull '${BACKEND_IMAGE}' && docker pull '${FRONTEND_IMAGE}'"
           scp -i ~/.ssh/id_rsa \
@@ -251,7 +318,8 @@ jobs:
           ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" \
             "chmod 0600 '${DEPLOY_DIR}/.env.next'"
 
-          ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" "DEPLOY_DIR='${DEPLOY_DIR}' bash -se" <<'REMOTE'
+          etapa migrarea
+          ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" "DEPLOY_DIR='${DEPLOY_DIR}' STARE='${STARE}' bash -se" <<'REMOTE'
           set -euo pipefail
           cd "$DEPLOY_DIR"
           trap 'rm -f .env.next' EXIT
@@ -262,6 +330,80 @@ jobs:
 
           if [[ -z "$expected_backend_image" || -z "$expected_frontend_image" ]]; then
             echo "BACKEND_IMAGE and FRONTEND_IMAGE must be present in /opt/codrut-platform/.env.next."
+            exit 1
+          fi
+
+          "${compose[@]}" config >/dev/null
+          pre_migration_revision="$(
+            "${compose[@]}" exec -T db sh -lc \
+              'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select version_num from alembic_version"' \
+              </dev/null
+          )"
+          printf '%s\n' "$pre_migration_revision" >"${STARE}/migrare-inainte.txt"
+          pre_migration_number="${pre_migration_revision%%_*}"
+          if [[ ! "$pre_migration_number" =~ ^[0-9]+$ ]] || (( 10#$pre_migration_number < 52 )); then
+            echo "Unsupported pre-migration revision ${pre_migration_revision}; deploy the 0052 expand release first."
+            exit 1
+          fi
+          if (( 10#$pre_migration_number == 52 )); then
+            "${compose[@]}" exec -T backend python -c \
+              "from codrut.modules.communications.models import EmailSuppression; assert hasattr(EmailSuppression, 'email_fingerprint')" \
+              </dev/null
+            echo "Retained rollback backend is fingerprint-aware at 0052."
+          fi
+          docker image inspect "$expected_backend_image" >/dev/null
+          docker image inspect "$expected_frontend_image" >/dev/null
+          # CI-308-1: de aici baza poate fi repornita (compose run porneste dependintele cu configul nou).
+          date -u '+%Y-%m-%dT%H:%M:%SZ' >"${STARE}/BAZA_ATINSA"
+          # Plicul 310 (obs. 11, CI-310-5): iesirea migrarii ramane pe server (600), nu in jurnalul public.
+          ( umask 077; : >"${STARE}/jurnal-migrare.txt" )
+          chmod 600 "${STARE}/jurnal-migrare.txt"
+          "${compose[@]}" run --rm -T backend alembic upgrade head </dev/null >>"${STARE}/jurnal-migrare.txt" 2>&1
+          "${compose[@]}" run --rm -T backend python -m codrut.tools.reconcile_result_publications </dev/null >>"${STARE}/jurnal-migrare.txt" 2>&1
+          echo "migrarea: gata; jurnalul e pe server, in ${STARE}"
+          "${compose[@]}" exec -T db sh -lc \
+            'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select version_num from alembic_version"' \
+            </dev/null >"${STARE}/migrare-dupa-upgrade.txt"
+          # CI-308-4: .env.next ramane pentru pasul de schimbare; capcana ramane numai pentru caderi.
+          trap - EXIT
+          REMOTE
+          etapa gata
+
+      - name: Cut over and start candidate
+        id: schimbare
+        if: steps.pregatire.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HETZNER_VPS_IP: ${{ secrets.HETZNER_VPS_IP }}
+          SSH_USER: ${{ secrets.SSH_USER || 'root' }}
+          CODRUT_DEPLOY_DIR: ${{ secrets.CODRUT_DEPLOY_DIR }}
+          CODRUT_COMPOSE_PROJECT_NAME: ${{ secrets.CODRUT_COMPOSE_PROJECT_NAME }}
+          CODRUT_PUBLIC_APP_URL: ${{ secrets.CODRUT_PUBLIC_APP_URL }}
+          FRONTEND_IMAGE: ${{ inputs.frontend_image }}
+          BACKEND_IMAGE: ${{ inputs.backend_image }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          DEPLOY_DIR="${CODRUT_DEPLOY_DIR:-/opt/codrut-platform}"
+          PROIECT="${CODRUT_COMPOSE_PROJECT_NAME:-codrut-platform}"
+          STARE="$(cat "$RUNNER_TEMP/codrut-stare-dir.txt" 2>/dev/null || true)"
+          SSH=(ssh -i ~/.ssh/id_rsa -o BatchMode=yes -o ConnectTimeout=15 "$SSH_USER@$HETZNER_VPS_IP")
+          # Plicul 310 (obs. 6, CI-310-2): ultima etapa atinsa se scrie pe masina GitHub; randurile ETAPA| vin prin
+          # teava (pipefail pastreaza codul lui ssh), nu prin substitutie de proces.
+          etapa_schimbare() { printf '%s\n' "$1" >"$RUNNER_TEMP/codrut-etapa-schimbare.txt"; }
+          etapa_schimbare mutarea-env
+
+          ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" "DEPLOY_DIR='${DEPLOY_DIR}' STARE='${STARE}' bash -se" <<'REMOTE' | while IFS= read -r linie; do case "$linie" in ETAPA\|*) etapa_schimbare "$(printf '%s' "${linie#ETAPA|}" | tr -cd 'a-z-')" ;; *) printf '%s\n' "$linie" ;; esac; done
+          set -euo pipefail
+          cd "$DEPLOY_DIR"
+          echo "ETAPA|mutarea-env"
+          expected_backend_image="$(awk -F= '$1 == "BACKEND_IMAGE" { print $2 }' "${STARE}/imagini-asteptate.env")"
+          expected_frontend_image="$(awk -F= '$1 == "FRONTEND_IMAGE" { print $2 }' "${STARE}/imagini-asteptate.env")"
+          if [[ -z "$expected_backend_image" || -z "$expected_frontend_image" || ! -f .env.next ]]; then
+            echo "The staged candidate environment is missing; nothing was switched."
             exit 1
           fi
 
@@ -300,14 +442,18 @@ jobs:
               fi
               if [[ "$health_status" == "unhealthy" || "$health_status" == "missing" ]]; then
                 echo "Service ${service} health status is ${health_status}."
-                "${compose[@]}" logs --tail=100 "$service"
+                "${compose[@]}" logs --no-color -n 100 "$service" >"${STARE}/jurnal-${service}.txt" 2>&1 </dev/null || true
+                chmod 600 "${STARE}/jurnal-${service}.txt"
+                echo "jurnalul e pe server, in ${STARE}"
                 return 1
               fi
               sleep 5
             done
 
             echo "Service ${service} did not become healthy before the deployment timeout."
-            "${compose[@]}" logs --tail=100 "$service"
+            "${compose[@]}" logs --no-color -n 100 "$service" >"${STARE}/jurnal-${service}.txt" 2>&1 </dev/null || true
+            chmod 600 "${STARE}/jurnal-${service}.txt"
+            echo "jurnalul e pe server, in ${STARE}"
             return 1
           }
 
@@ -332,33 +478,12 @@ jobs:
             fi
           }
 
-          "${compose[@]}" config >/dev/null
-          pre_migration_revision="$(
-            "${compose[@]}" exec -T db sh -lc \
-              'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select version_num from alembic_version"' \
-              </dev/null
-          )"
-          pre_migration_number="${pre_migration_revision%%_*}"
-          if [[ ! "$pre_migration_number" =~ ^[0-9]+$ ]] || (( 10#$pre_migration_number < 52 )); then
-            echo "Unsupported pre-migration revision ${pre_migration_revision}; deploy the 0052 expand release first."
-            exit 1
-          fi
-          if (( 10#$pre_migration_number == 52 )); then
-            "${compose[@]}" exec -T backend python -c \
-              "from codrut.modules.communications.models import EmailSuppression; assert hasattr(EmailSuppression, 'email_fingerprint')" \
-              </dev/null
-            echo "Retained rollback backend is fingerprint-aware at 0052."
-          fi
-          docker image inspect "$expected_backend_image" >/dev/null
-          docker image inspect "$expected_frontend_image" >/dev/null
-          "${compose[@]}" run --rm -T backend alembic upgrade head </dev/null
-          "${compose[@]}" run --rm -T backend python -m codrut.tools.reconcile_result_publications </dev/null
-
           mv .env.next .env
           chmod 0600 .env
-          trap - EXIT
+          date -u '+%Y-%m-%dT%H:%M:%SZ' >"${STARE}/CUTOVER"
           compose=(docker compose --env-file .env -f compose.yaml -f compose.prod.yaml)
 
+          echo "ETAPA|pornirea-serviciilor"
           if docker compose up --help | grep -q -- '--wait'; then
             "${compose[@]}" up -d --force-recreate --no-build --pull never --remove-orphans --wait backend worker frontend
           else
@@ -366,22 +491,28 @@ jobs:
           fi
 
           "${compose[@]}" ps
+          echo "ETAPA|imaginile-serviciilor"
           assert_service_image backend "$expected_backend_image"
           assert_service_image worker "$expected_backend_image"
           assert_service_image frontend "$expected_frontend_image"
+          echo "ETAPA|sanatatea-serviciilor"
           assert_service_healthy backend
           assert_service_healthy worker
+          echo "ETAPA|sanatatea-interna"
           "${compose[@]}" exec -T backend python -c \
             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/ready', timeout=10).read()" \
             </dev/null
+          # CI-308-3: rotatia jurnalelor e [J]: se scrie, nu opreste pasul (o verifica si poarta [J] de dupa).
           for service in traefik frontend backend worker db redis; do
-            assert_bounded_log_config "$service"
+            assert_bounded_log_config "$service" || echo "NOTA|J|rotatia jurnalelor $service" >>"${STARE}/note-schimbare.txt"
           done
           REMOTE
 
+          etapa_schimbare assert-release
           ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" \
             "cd '${DEPLOY_DIR}' && bash ./assert_codrut_release.sh '${BACKEND_IMAGE}' '${FRONTEND_IMAGE}'"
 
+          etapa_schimbare sanatatea-publica
           HEALTH_URL="${CODRUT_PUBLIC_APP_URL%/}/api/health/ready"
           for attempt in {1..30}; do
             if curl --fail --silent --show-error --max-time 10 "$HEALTH_URL" >/dev/null; then
@@ -397,9 +528,195 @@ jobs:
             sleep 5
           done
 
-          PREVIOUS_FRONTEND_IMAGE="$(awk -F= '$1 == "FRONTEND_IMAGE" { print $2 }' "$RUNNER_TEMP/previous-images.env" || true)"
-          PREVIOUS_BACKEND_IMAGE="$(awk -F= '$1 == "BACKEND_IMAGE" { print $2 }' "$RUNNER_TEMP/previous-images.env" || true)"
+      - name: Verify after deploy
+        id: verificare
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 16
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HETZNER_VPS_IP: ${{ secrets.HETZNER_VPS_IP }}
+          SSH_USER: ${{ secrets.SSH_USER || 'root' }}
+          CODRUT_DEPLOY_DIR: ${{ secrets.CODRUT_DEPLOY_DIR }}
+          CODRUT_COMPOSE_PROJECT_NAME: ${{ secrets.CODRUT_COMPOSE_PROJECT_NAME }}
+          CODRUT_PUBLIC_APP_URL: ${{ secrets.CODRUT_PUBLIC_APP_URL }}
+          FRONTEND_IMAGE: ${{ inputs.frontend_image }}
+          BACKEND_IMAGE: ${{ inputs.backend_image }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          set -uo pipefail
+          iesire() { printf '%s=%s\n' "$1" "$2" >>"$GITHUB_OUTPUT"; }
+          if [[ ! -f "$RUNNER_TEMP/codrut-stare-creata" ]]; then
+            echo "Nothing was written on the server; no verification needed."
+            iesire ramura nimic; iesire decizie N_A_URCAT; exit 0
+          fi
+          DEPLOY_DIR="${CODRUT_DEPLOY_DIR:-/opt/codrut-platform}"
+          PROIECT="${CODRUT_COMPOSE_PROJECT_NAME:-codrut-platform}"
+          STARE="$(cat "$RUNNER_TEMP/codrut-stare-dir.txt" 2>/dev/null || true)"
+          SSH=(ssh -i ~/.ssh/id_rsa -o BatchMode=yes -o ConnectTimeout=15 "$SSH_USER@$HETZNER_VPS_IP")
+          # Semnele se citesc cu trei valori: DA, NU, orice altceva = NECITIT (CI-308-2).
+          SEMNE="$("${SSH[@]}" "for s in BAZA_ATINSA CUTOVER; do if [ -f '${STARE}'/\$s ]; then echo \$s'|DA'; else echo \$s'|NU'; fi; done" 2>/dev/null)" || SEMNE=""
+          BAZA_ATINSA="$(printf '%s\n' "$SEMNE" | awk -F'|' '$1 == "BAZA_ATINSA" { print $2 }')"
+          CUTOVER="$(printf '%s\n' "$SEMNE" | awk -F'|' '$1 == "CUTOVER" { print $2 }')"
+          case "${CUTOVER}|${BAZA_ATINSA}" in
+            DA\|DA|DA\|NU) RAMURA=dupa ;;
+            NU\|DA) RAMURA=r0 ;;
+            NU\|NU) RAMURA=nimic ;;
+            *) RAMURA=necitit ;;
+          esac
+          echo "CUTOVER|${CUTOVER:-NECITIT} BAZA_ATINSA|${BAZA_ATINSA:-NECITIT} -> ${RAMURA}"
+          iesire ramura "$RAMURA"
+          case "$RAMURA" in
+            nimic) iesire decizie N_A_URCAT; exit 0 ;;
+            necitit) iesire decizie NEMASURAT; iesire motiv "semnele de pe server necitite"; exit 0 ;;
+          esac
 
+          HEALTH_URL="${CODRUT_PUBLIC_APP_URL%/}/api/health/ready"
+          citeste() { # un cod HTTP (000 = necitit), scris si in starea de pe server
+            local cod
+            cod="$(curl --silent --output /dev/null --max-time 10 -w '%{http_code}' "$HEALTH_URL" 2>/dev/null)" || true
+            [[ "$cod" =~ ^[0-9]{3}$ ]] || cod=000
+            printf 'SANATATE|%s|%s|%s\n' "$1" "$(date -u +%s)" "$cod" | "${SSH[@]}" "cat >>'${STARE}/sanatate.txt'" || true
+            echo "$cod"
+          }
+          H1="$(citeste dupa-1)"
+          sleep 300
+          H2="$(citeste dupa-2)"
+          echo "Public health: ${H1} then ${H2} after 300 s."
+          if [[ "$RAMURA" == dupa && "$H2" != 200 && "$H2" != 000 && ( "$H1" == 200 || "$H1" == 000 ) ]]; then
+            sleep 300
+            H3="$(citeste dupa-3)"
+            echo "Public health third reading: ${H3}."
+          fi
+
+          "${SSH[@]}" "cd '${DEPLOY_DIR}' && bash ./codrut_capture_witnesses.sh dupa '${STARE}' --proiect '${PROIECT}'" || true
+          MOD=dupa; [[ "$RAMURA" == r0 ]] && MOD=r0
+          # GitHub ruleaza pasul cu `bash -e`: codul verificarii se pastreaza, nu opreste pasul.
+          RC=0
+          VERIFICARE="$("${SSH[@]}" "cd '${DEPLOY_DIR}' && bash ./codrut_verify_after_deploy.sh '${STARE}' ./release-expectations.env --mod ${MOD}")" || RC=$?
+          printf '%s\n' "$VERIFICARE"
+          ULTIM="$(printf '%s\n' "$VERIFICARE" | tail -n 1)" || ULTIM=""
+          MOTIV="$(printf '%s\n' "$VERIFICARE" | grep -m1 '^MOTIV|' | cut -d'|' -f2- | tr -cd 'A-Za-z0-9 .,:;=/_()-' | cut -c1-200)" || MOTIV=""
+          MOTIVUL_SCRIS="$("${SSH[@]}" "[ -s '${STARE}/motivul.txt' ] && echo DA || echo NU" 2>/dev/null)" || MOTIVUL_SCRIS=""
+          DECIZIE=NEMASURAT
+          if [[ "$RC" -eq 0 && "$ULTIM" =~ ^DECIZIE\|TRECE\|[0-9]+$ ]]; then DECIZIE=TRECE
+          elif [[ "$MOD" == dupa && "$RC" -eq 20 && "$ULTIM" =~ ^DECIZIE\|INTOARCERE\|[0-9]+$ && "$MOTIVUL_SCRIS" == DA ]]; then DECIZIE=INTOARCERE
+          elif [[ "$RC" -eq 30 && "$ULTIM" =~ ^DECIZIE\|OPRIT_R0\|[0-9]+$ ]]; then DECIZIE=OPRIT_R0
+          elif [[ "$MOD" == r0 && "$RC" -eq 50 && "$ULTIM" =~ ^DECIZIE\|LIVE_JOS\|[0-9]+$ ]]; then DECIZIE=LIVE_JOS
+          fi
+          # CI-310-3 (c): numele portilor [J] picate, fara valori, pentru randurile NOTA din rezumat
+          NOTE="$(printf '%s\n' "$VERIFICARE" | grep '^POARTA|J|' | grep '|PICAT' | cut -d'|' -f3 | paste -sd ';' - | sed 's/;/; /g' | tr -cd 'A-Za-z0-9 .,:;=/_()-' | cut -c1-300)" || NOTE=""
+          echo "Verification exit ${RC}; decision ${DECIZIE}."
+          iesire decizie "$DECIZIE"
+          iesire motiv "$MOTIV"
+          iesire note "$NOTE"
+
+      - name: Automatic rollback
+        id: intoarcere
+        if: always() && steps.verificare.outputs.decizie == 'INTOARCERE'
+        continue-on-error: true
+        timeout-minutes: 12
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HETZNER_VPS_IP: ${{ secrets.HETZNER_VPS_IP }}
+          SSH_USER: ${{ secrets.SSH_USER || 'root' }}
+          CODRUT_DEPLOY_DIR: ${{ secrets.CODRUT_DEPLOY_DIR }}
+          CODRUT_COMPOSE_PROJECT_NAME: ${{ secrets.CODRUT_COMPOSE_PROJECT_NAME }}
+          CODRUT_PUBLIC_APP_URL: ${{ secrets.CODRUT_PUBLIC_APP_URL }}
+          FRONTEND_IMAGE: ${{ inputs.frontend_image }}
+          BACKEND_IMAGE: ${{ inputs.backend_image }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          set -uo pipefail
+          DEPLOY_DIR="${CODRUT_DEPLOY_DIR:-/opt/codrut-platform}"
+          PROIECT="${CODRUT_COMPOSE_PROJECT_NAME:-codrut-platform}"
+          STARE="$(cat "$RUNNER_TEMP/codrut-stare-dir.txt" 2>/dev/null || true)"
+          SSH=(ssh -i ~/.ssh/id_rsa -o BatchMode=yes -o ConnectTimeout=15 "$SSH_USER@$HETZNER_VPS_IP")
+          RC=0
+          IESIRE="$("${SSH[@]}" "cd '${DEPLOY_DIR}' && bash ./codrut_auto_rollback.sh '${STARE}' --proiect '${PROIECT}'")" || RC=$?
+          printf '%s\n' "$IESIRE"
+          if [[ "$RC" -eq 0 ]] && ! printf '%s\n' "$IESIRE" | grep -q '^INTOARCERE|GATA|'; then RC=12; fi
+          REZ=NEMASURAT
+          case "$RC" in
+            0)
+              HEALTH_URL="${CODRUT_PUBLIC_APP_URL%/}/api/health/ready"
+              citeste() {
+                local cod
+                cod="$(curl --silent --output /dev/null --max-time 10 -w '%{http_code}' "$HEALTH_URL" 2>/dev/null)" || true
+                [[ "$cod" =~ ^[0-9]{3}$ ]] || cod=000
+                printf 'SANATATE|%s|%s|%s\n' "$1" "$(date -u +%s)" "$cod" | "${SSH[@]}" "cat >>'${STARE}/sanatate.txt'" || true
+                echo "$cod"
+              }
+              I1="$(citeste intoarcere-1)"
+              sleep 300
+              I2="$(citeste intoarcere-2)"
+              echo "Public health after rollback: ${I1} then ${I2}."
+              if [[ "$I2" == 200 ]]; then REZ=INTORS
+              elif [[ "$I2" == 000 ]]; then REZ=INTORS_NECITIT
+              else REZ=LIVE_JOS; fi ;;
+            3|4|5|6|10|11|13|14) REZ=OPRIT_R0 ;;
+            7|8|9|12) REZ=LIVE_JOS ;;
+            *) REZ=NEMASURAT ;;
+          esac
+          echo "Rollback exit ${RC}; result ${REZ}."
+          printf 'cod=%s\nrezultat=%s\n' "$RC" "$REZ" >>"$GITHUB_OUTPUT"
+
+      - name: Decide the result
+        id: hotarare
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          PREGATIRE: ${{ steps.pregatire.outcome }}
+          SCHIMBARE: ${{ steps.schimbare.outcome }}
+          RAMURA: ${{ steps.verificare.outputs.ramura }}
+          DECIZIE: ${{ steps.verificare.outputs.decizie }}
+          MOTIV: ${{ steps.verificare.outputs.motiv }}
+          INTOARCERE: ${{ steps.intoarcere.outputs.rezultat }}
+          INTOARCERE_COD: ${{ steps.intoarcere.outputs.cod }}
+        run: |
+          set -uo pipefail
+          # Plicul 310: tabelul rezultatelor (§3.6) intr-un singur loc; pe masina GitHub, fara ssh.
+          ETAPA="$(cat "$RUNNER_TEMP/codrut-etapa.txt" 2>/dev/null || true)"
+          ETAPA_SCHIMBARE="$(cat "$RUNNER_TEMP/codrut-etapa-schimbare.txt" 2>/dev/null || true)"
+          export ETAPA ETAPA_SCHIMBARE
+          RC=0
+          HOT="$(bash .github/scripts/codrut_rezultat.sh)" || RC=$?
+          printf '%s\n' "$HOT" >"$RUNNER_TEMP/codrut-rezultat.txt"
+          if [[ "$RC" -ne 0 ]]; then
+            echo "Decision script exit ${RC}; the final step writes its fallback."
+            exit 1
+          fi
+          REZ="$(printf '%s\n' "$HOT" | awk -F'|' '$1 == "REZULTAT" { print $2; exit }')"
+          MOT="$(printf '%s\n' "$HOT" | awk -F'|' '$1 == "REZULTAT" { print $3; exit }')"
+          PAS="$(printf '%s\n' "$HOT" | awk -F'|' '$1 == "PASTRARE" { print $2; exit }')"
+          printf 'rezultat=%s\nmotiv=%s\npastrare=%s\n' "$REZ" "$MOT" "$PAS" >>"$GITHUB_OUTPUT"
+          echo "Decision: ${REZ}; retention ${PAS}."
+
+      - name: Retain images after a verified deploy
+        id: pastrare
+        if: always() && steps.hotarare.outputs.pastrare == 'DA'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HETZNER_VPS_IP: ${{ secrets.HETZNER_VPS_IP }}
+          SSH_USER: ${{ secrets.SSH_USER || 'root' }}
+          CODRUT_DEPLOY_DIR: ${{ secrets.CODRUT_DEPLOY_DIR }}
+          CODRUT_COMPOSE_PROJECT_NAME: ${{ secrets.CODRUT_COMPOSE_PROJECT_NAME }}
+          CODRUT_PUBLIC_APP_URL: ${{ secrets.CODRUT_PUBLIC_APP_URL }}
+          FRONTEND_IMAGE: ${{ inputs.frontend_image }}
+          BACKEND_IMAGE: ${{ inputs.backend_image }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          DEPLOY_DIR="${CODRUT_DEPLOY_DIR:-/opt/codrut-platform}"
+          PROIECT="${CODRUT_COMPOSE_PROJECT_NAME:-codrut-platform}"
+          STARE="$(cat "$RUNNER_TEMP/codrut-stare-dir.txt" 2>/dev/null || true)"
+          SSH=(ssh -i ~/.ssh/id_rsa -o BatchMode=yes -o ConnectTimeout=15 "$SSH_USER@$HETZNER_VPS_IP")
           ssh -i ~/.ssh/id_rsa "$SSH_USER@$HETZNER_VPS_IP" "DEPLOY_DIR='${DEPLOY_DIR}' bash -se" <<'REMOTE'
           set -euo pipefail
           cd "$DEPLOY_DIR"
@@ -415,18 +732,72 @@ jobs:
             "$current_frontend" \
             "$previous_frontend"; then
             echo "WARNING: deployment is healthy, but image retention needs manual cleanup." >&2
+            exit 1
           fi
           REMOTE
 
+      - name: Deploy result
+        if: always()
+        timeout-minutes: 2
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HETZNER_VPS_IP: ${{ secrets.HETZNER_VPS_IP }}
+          SSH_USER: ${{ secrets.SSH_USER || 'root' }}
+          CODRUT_DEPLOY_DIR: ${{ secrets.CODRUT_DEPLOY_DIR }}
+          CODRUT_COMPOSE_PROJECT_NAME: ${{ secrets.CODRUT_COMPOSE_PROJECT_NAME }}
+          CODRUT_PUBLIC_APP_URL: ${{ secrets.CODRUT_PUBLIC_APP_URL }}
+          FRONTEND_IMAGE: ${{ inputs.frontend_image }}
+          BACKEND_IMAGE: ${{ inputs.backend_image }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+          PREGATIRE: ${{ steps.pregatire.outcome }}
+          SCHIMBARE: ${{ steps.schimbare.outcome }}
+          RAMURA: ${{ steps.verificare.outputs.ramura }}
+          DECIZIE: ${{ steps.verificare.outputs.decizie }}
+          MOTIV: ${{ steps.verificare.outputs.motiv }}
+          INTOARCERE: ${{ steps.intoarcere.outputs.rezultat }}
+          HOT_REZULTAT: ${{ steps.hotarare.outputs.rezultat }}
+          HOT_MOTIV: ${{ steps.hotarare.outputs.motiv }}
+          PASTRARE_PAS: ${{ steps.pastrare.outcome }}
+          NOTE_J: ${{ steps.verificare.outputs.note }}
+        run: |
+          set -uo pipefail
+          # Plicul 310 (obs. 9): ultimul pas; citeste hotararea. Daca lipseste, rezerva e scrisa aici, in linie,
+          # fara niciun fisier din checkout (checkout-ul poate lipsi).
+          DEPLOY_DIR="${CODRUT_DEPLOY_DIR:-/opt/codrut-platform}"
+          HEALTH_URL="${CODRUT_PUBLIC_APP_URL%/}/api/health/ready"
+          REZ="${HOT_REZULTAT:-}"
+          MOT="$(printf '%s' "${HOT_MOTIV:-}" | tr -cd 'A-Za-z0-9 .,:;=/_()-' | cut -c1-300)"
+          case "$REZ" in
+            URCAT|INTORS|OPRIT_R0|NEMASURAT|N_A_URCAT|LIVE_JOS) ;;
+            *)
+              if [[ -f "$RUNNER_TEMP/codrut-stare-creata" ]]; then REZ=NEMASURAT; MOT="hotararea necitita"
+              else REZ=N_A_URCAT; MOT="nimic scris pe server"; fi ;;
+          esac
+          NOTE="$(printf '%s' "${NOTE_J:-}" | tr -cd 'A-Za-z0-9 .,:;=/_()-' | cut -c1-300)"
+          PREVIOUS_FRONTEND_IMAGE="$(awk -F= '$1 == "FRONTEND_IMAGE" { print $2 }' "$RUNNER_TEMP/previous-images.env" 2>/dev/null || true)"
+          PREVIOUS_BACKEND_IMAGE="$(awk -F= '$1 == "BACKEND_IMAGE" { print $2 }' "$RUNNER_TEMP/previous-images.env" 2>/dev/null || true)"
+          # Plicul 311: randurile NOTA: (aceleasi, filtrate) si in jurnalul jobului, dupa REZULTAT:, ca `gh run view --log` sa le vada.
+          NOTE_RANDURI=""
+          if [[ "${PASTRARE_PAS:-}" == failure ]]; then NOTE_RANDURI+="NOTA: [J] pastrarea imaginilor a picat; curatenie manuala"$'\n'; fi
+          if [[ -n "$NOTE" ]]; then NOTE_RANDURI+="NOTA: [J] ${NOTE}"$'\n'; fi
+          echo "REZULTAT: ${REZ} — ${MOT}"
+          printf '%s' "$NOTE_RANDURI"
           {
+            echo "REZULTAT: ${REZ} — ${MOT}"
+            echo ""
+            printf '%s' "$NOTE_RANDURI"
+            echo ""
             echo "### ${DEPLOY_ENVIRONMENT} VPS deployment"
             echo "- Release SHA: \`${RELEASE_SHA}\`"
             echo "- Frontend image: \`${FRONTEND_IMAGE}\`"
             echo "- Backend image: \`${BACKEND_IMAGE}\`"
             echo "- Previous frontend image: \`${PREVIOUS_FRONTEND_IMAGE:-unknown}\`"
             echo "- Previous backend image: \`${PREVIOUS_BACKEND_IMAGE:-unknown}\`"
+            echo "- Steps: prepare=${PREGATIRE:-skipped}, cutover=${SCHIMBARE:-skipped}, branch=${RAMURA:-none}, decision=${DECIZIE:-none}, rollback=${INTOARCERE:-none}, retention=${PASTRARE_PAS:-skipped}"
             echo ""
-            echo "Retention ran only after internal and public readiness. The current and previous Codrut image refs remain available."
+            echo "Retention runs only after URCAT. Application logs, the migration log and the witnesses stay on the server (600)."
             echo ""
-            echo "Rollback: copy \`${DEPLOY_DIR}/.env.rollback\` over \`${DEPLOY_DIR}/.env\`, recreate backend/worker/frontend with \`--no-build --pull never\`, and verify \`${HEALTH_URL}\`."
-          } >> "$GITHUB_STEP_SUMMARY"
+            echo "Manual rollback: copy \`${DEPLOY_DIR}/.env.rollback\` over \`${DEPLOY_DIR}/.env\`, recreate backend/worker/frontend with \`--no-build --pull never\`, and verify \`${HEALTH_URL}\`."
+          } >>"$GITHUB_STEP_SUMMARY"
+          [[ "$REZ" == URCAT ]]

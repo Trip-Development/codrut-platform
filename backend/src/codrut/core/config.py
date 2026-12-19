@@ -176,6 +176,12 @@ class Settings(BaseSettings):
     # false = drumul de dinainte, neschimbat (întoarcere fără cod). Exersarea nu-l citește.
     replica_zilei_raspuns_in_fundal: bool = True
 
+    # plicul 298 — comutatorul „O replică pe zi” și al notificării ei de dimineață. OPRIT
+    # implicit: pe live rămâne oprită chiar dacă trainerul alege cursul (`objective_catalog`)
+    # pentru testul de cunoștințe. Pe probă îl aprinde infra/test/compose.test.yaml.
+    # Testul de cunoștințe și obiectivele nu-l citesc.
+    replica_zilei_enabled: bool = False
+
     # Tabelul de preturi PE MODEL — plicul 120.
     #
     # Pana azi exista o singura pereche de patru preturi. Cu doua modele in aceeasi replica

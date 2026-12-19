@@ -424,6 +424,58 @@ class DeploySafeguardTests(unittest.TestCase):
             workflow,
         )
 
+    def test_self_guarding_deploy_order(self) -> None:
+        workflow = (
+            REPOSITORY_ROOT / ".github/workflows/_deploy-vps.yml"
+        ).read_text(encoding="utf-8")
+
+        db_gate = workflow.index("bash ./codrut_db_gate.sh")
+        compose_copied = workflow.index("            compose.yaml \\\n")
+        compose_config = workflow.index('"${compose[@]}" config')
+        backup = workflow.index("bash ./codrut_backup_before_deploy.sh")
+        witnesses_before = workflow.index("bash ./codrut_capture_witnesses.sh inainte")
+        migrate = workflow.index("backend alembic upgrade head")
+        cutover = workflow.index("mv .env.next .env")
+        verify = workflow.index("bash ./codrut_verify_after_deploy.sh")
+        retention = workflow.index("bash ./retain_codrut_images.sh")
+
+        self.assertLess(db_gate, compose_copied)
+        self.assertLess(compose_copied, compose_config)
+        self.assertLess(workflow.index("check_vps_capacity.sh preflight"), backup)
+        self.assertLess(backup, migrate)
+        self.assertLess(witnesses_before, cutover)
+        self.assertLess(workflow.index('>"${STARE}/BAZA_ATINSA"'), migrate)
+        self.assertLess(cutover, workflow.index('>"${STARE}/CUTOVER"'))
+        self.assertLess(verify, retention)
+        self.assertNotIn("logs --tail", workflow)
+        self.assertIn("REZULTAT:", workflow)
+
+    def test_rollback_runs_only_on_a_read_rollback_decision(self) -> None:
+        workflow = (
+            REPOSITORY_ROOT / ".github/workflows/_deploy-vps.yml"
+        ).read_text(encoding="utf-8")
+
+        self.assertEqual(workflow.count("bash ./codrut_auto_rollback.sh"), 1)
+        rollback_step = workflow[
+            workflow.index("      - name: Automatic rollback")
+            : workflow.index("      - name: Retain images after a verified deploy")
+        ]
+        self.assertIn(
+            "if: always() && steps.verificare.outputs.decizie == 'INTOARCERE'",
+            rollback_step,
+        )
+        self.assertIn("bash ./codrut_auto_rollback.sh", rollback_step)
+        retention_step = workflow[
+            workflow.index("      - name: Retain images after a verified deploy")
+            : workflow.index("      - name: Deploy result")
+        ]
+        # plicul 310 (obs. 8): pastrarea numai dupa hotararea URCAT, nu dupa verificare
+        self.assertIn(
+            "if: always() && steps.hotarare.outputs.pastrare == 'DA'",
+            retention_step,
+        )
+        self.assertNotIn("steps.verificare.outputs.decizie", retention_step)
+
 
 if __name__ == "__main__":
     unittest.main()

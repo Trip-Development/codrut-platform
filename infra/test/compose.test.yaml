@@ -31,7 +31,10 @@ services:
     restart: unless-stopped
 
   testdb:
-    image: postgres:17-bookworm
+    # Plicul 306: aceeași versiune și aceeași imagine ca baza de pe live (PostgreSQL 17.11, citită
+    # la P66, 18.12). Live e referința: proba urmează live, nu invers. Eticheta mobilă nu mai are voie.
+    # Se schimbă numai printr-un plic care citește întâi live și spune ce versiune și de ce.
+    image: postgres:17.11-bookworm@sha256:051f7b7b3abdd564d5d1bd1e8c4b9c1b6e77087d1dd22020ede611c096a272e0
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-codytest}
       POSTGRES_USER: ${POSTGRES_USER:-codytest}
@@ -154,6 +157,9 @@ services:
       # Plicul 278: conversația cu voce (vocile Google) — aprins NUMAI pe probă. Pe live
       # (compose.prod.yaml) nu există rândul, deci rămâne oprit (implicit în config.py).
       CODRUT_TTS_ENABLED: "true"
+      # Plicul 298: „O replică pe zi” și notificarea ei — aprinse NUMAI pe probă. Pe live
+      # (compose.prod.yaml) nu există rândul, deci rămân oprite (implicit în config.py).
+      CODRUT_REPLICA_ZILEI_ENABLED: "true"
       # Preturile modelului, in dolari pe milion de unitati — plicul 101. Implicit ca in cod
       # (gemini-3.8-flash). Se schimba odata cu modelul.
       CODRUT_PRICE_INPUT_PER_MILLION_USD: ${CODRUT_PRICE_INPUT_PER_MILLION_USD:-0.75}
@@ -261,6 +267,9 @@ services:
       # .env il ridica la 120: cea mai lenta replica buna masurata a venit la 80,5 s.
       CODRUT_VERTEX_TIMEOUT_SECONDS: ${CODRUT_VERTEX_TIMEOUT_SECONDS:-60}
       CODRUT_VERTEX_TIMEOUT_EVALUATOR_REPLICA_SECONDS: ${CODRUT_VERTEX_TIMEOUT_EVALUATOR_REPLICA_SECONDS:-15}
+      # Plicul 298: „O replică pe zi” și notificarea ei — aprinse NUMAI pe probă. Pe live
+      # (compose.prod.yaml) nu există rândul, deci rămân oprite (implicit în config.py).
+      CODRUT_REPLICA_ZILEI_ENABLED: "true"
       # Preturile modelului, in dolari pe milion de unitati — plicul 101. Implicit ca in cod
       # (gemini-3.8-flash). Se schimba odata cu modelul.
       CODRUT_PRICE_INPUT_PER_MILLION_USD: ${CODRUT_PRICE_INPUT_PER_MILLION_USD:-0.75}
