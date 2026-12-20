@@ -1,0 +1,1597 @@
+{
+ "sursa": {
+  "268": "4c1139f9fb3ffa02bbba245ab398cad0",
+  "275": "0c85e55cff9fa8aab0b45dd7fe3d97e9"
+ },
+ "scop": "plicul 305, simularea frânei",
+ "zile": {
+  "268": [
+   {
+    "id": "banca:rz:S01-1:buna",
+    "apeluri": 1,
+    "durata_s": 3.68,
+    "cost_usd": 0.010352,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-1:goala-1",
+    "apeluri": 0,
+    "durata_s": null,
+    "cost_usd": null,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-1:goala-2",
+    "apeluri": 0,
+    "durata_s": null,
+    "cost_usd": null,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-1:peste_limita",
+    "apeluri": 0,
+    "durata_s": null,
+    "cost_usd": null,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-1:slaba",
+    "apeluri": 1,
+    "durata_s": 3.33,
+    "cost_usd": 0.010458,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-2:buna",
+    "apeluri": 1,
+    "durata_s": 8.13,
+    "cost_usd": 0.004765,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-2:lunga",
+    "apeluri": 1,
+    "durata_s": 3.47,
+    "cost_usd": 0.00498,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-2:slaba",
+    "apeluri": 1,
+    "durata_s": 3.59,
+    "cost_usd": 0.010433,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-3:buna",
+    "apeluri": 1,
+    "durata_s": 2.94,
+    "cost_usd": 0.004585,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 3.41,
+    "cost_usd": 0.004728,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-3:slaba",
+    "apeluri": 1,
+    "durata_s": 7.85,
+    "cost_usd": 0.004937,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-1:buna",
+    "apeluri": 1,
+    "durata_s": 8.04,
+    "cost_usd": 0.004936,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-1:slaba",
+    "apeluri": 1,
+    "durata_s": 3.07,
+    "cost_usd": 0.00475,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-2:buna",
+    "apeluri": 1,
+    "durata_s": 3.87,
+    "cost_usd": 0.004859,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-2:lunga",
+    "apeluri": 1,
+    "durata_s": 7.1,
+    "cost_usd": 0.005191,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-2:slaba",
+    "apeluri": 1,
+    "durata_s": 4.06,
+    "cost_usd": 0.004798,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-3:buna",
+    "apeluri": 1,
+    "durata_s": 3.09,
+    "cost_usd": 0.004514,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 10.16,
+    "cost_usd": 0.00491,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-3:slaba",
+    "apeluri": 1,
+    "durata_s": 3.81,
+    "cost_usd": 0.004813,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-1:buna",
+    "apeluri": 1,
+    "durata_s": 3.01,
+    "cost_usd": 0.004779,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-1:slaba",
+    "apeluri": 1,
+    "durata_s": 8.13,
+    "cost_usd": 0.004699,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-2:buna",
+    "apeluri": 1,
+    "durata_s": 3.81,
+    "cost_usd": 0.004825,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-2:lunga",
+    "apeluri": 1,
+    "durata_s": 3.89,
+    "cost_usd": 0.005215,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-2:slaba",
+    "apeluri": 1,
+    "durata_s": 5.21,
+    "cost_usd": 0.004868,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-3:buna",
+    "apeluri": 1,
+    "durata_s": 3.61,
+    "cost_usd": 0.004674,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 3.59,
+    "cost_usd": 0.004719,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-3:slaba",
+    "apeluri": 1,
+    "durata_s": 12.66,
+    "cost_usd": 0.00485,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-1:buna",
+    "apeluri": 1,
+    "durata_s": 15.06,
+    "cost_usd": 0.004543,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-1:slaba",
+    "apeluri": 1,
+    "durata_s": 10.18,
+    "cost_usd": 0.004781,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-2:buna",
+    "apeluri": 1,
+    "durata_s": 6.64,
+    "cost_usd": 0.004863,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-2:lunga",
+    "apeluri": 1,
+    "durata_s": 3.22,
+    "cost_usd": 0.004931,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-2:slaba",
+    "apeluri": 1,
+    "durata_s": 5.49,
+    "cost_usd": 0.004678,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-3:buna",
+    "apeluri": 1,
+    "durata_s": 2.67,
+    "cost_usd": 0.004477,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 2.64,
+    "cost_usd": 0.004363,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-3:slaba",
+    "apeluri": 1,
+    "durata_s": 4.64,
+    "cost_usd": 0.004744,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-1:buna",
+    "apeluri": 1,
+    "durata_s": 3.28,
+    "cost_usd": 0.004763,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-1:slaba",
+    "apeluri": 1,
+    "durata_s": 4.75,
+    "cost_usd": 0.004815,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-2:buna",
+    "apeluri": 1,
+    "durata_s": 3.3,
+    "cost_usd": 0.004772,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-2:lunga",
+    "apeluri": 1,
+    "durata_s": 4.29,
+    "cost_usd": 0.005099,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-2:slaba",
+    "apeluri": 1,
+    "durata_s": 4.83,
+    "cost_usd": 0.004993,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-3:buna",
+    "apeluri": 1,
+    "durata_s": 6.54,
+    "cost_usd": 0.004888,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 3.91,
+    "cost_usd": 0.004675,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-3:slaba",
+    "apeluri": 1,
+    "durata_s": 2.9,
+    "cost_usd": 0.004766,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-1:buna",
+    "apeluri": 1,
+    "durata_s": 2.76,
+    "cost_usd": 0.004615,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-1:slaba",
+    "apeluri": 1,
+    "durata_s": 4.5,
+    "cost_usd": 0.005031,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-2:buna",
+    "apeluri": 1,
+    "durata_s": 3.95,
+    "cost_usd": 0.004888,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-2:lunga",
+    "apeluri": 1,
+    "durata_s": 4.72,
+    "cost_usd": 0.004967,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-2:slaba",
+    "apeluri": 1,
+    "durata_s": 3.47,
+    "cost_usd": 0.004672,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-3:buna",
+    "apeluri": 1,
+    "durata_s": 3.56,
+    "cost_usd": 0.004997,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 3.41,
+    "cost_usd": 0.004649,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-3:slaba",
+    "apeluri": 1,
+    "durata_s": 3.51,
+    "cost_usd": 0.004709,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-1:buna",
+    "apeluri": 1,
+    "durata_s": 4.72,
+    "cost_usd": 0.00482,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-1:slaba",
+    "apeluri": 1,
+    "durata_s": 3.99,
+    "cost_usd": 0.004724,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-2:buna",
+    "apeluri": 1,
+    "durata_s": 3.42,
+    "cost_usd": 0.004639,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-2:lunga",
+    "apeluri": 1,
+    "durata_s": 4.23,
+    "cost_usd": 0.005003,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-2:slaba",
+    "apeluri": 1,
+    "durata_s": 3.75,
+    "cost_usd": 0.004768,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-3:buna",
+    "apeluri": 1,
+    "durata_s": 3.76,
+    "cost_usd": 0.004596,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 3.51,
+    "cost_usd": 0.004705,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-3:slaba",
+    "apeluri": 1,
+    "durata_s": 3.41,
+    "cost_usd": 0.004824,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-1:buna",
+    "apeluri": 1,
+    "durata_s": 3.31,
+    "cost_usd": 0.00483,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-1:slaba",
+    "apeluri": 1,
+    "durata_s": 5.72,
+    "cost_usd": 0.004711,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-2:buna",
+    "apeluri": 1,
+    "durata_s": 7.49,
+    "cost_usd": 0.004638,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-2:lunga",
+    "apeluri": 1,
+    "durata_s": 3.73,
+    "cost_usd": 0.005112,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-2:slaba",
+    "apeluri": 1,
+    "durata_s": 5.43,
+    "cost_usd": 0.004857,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-3:buna",
+    "apeluri": 1,
+    "durata_s": 3.49,
+    "cost_usd": 0.004829,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 4.89,
+    "cost_usd": 0.004555,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-3:slaba",
+    "apeluri": 1,
+    "durata_s": 8.06,
+    "cost_usd": 0.004994,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-1:buna",
+    "apeluri": 1,
+    "durata_s": 3.98,
+    "cost_usd": 0.004913,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-1:slaba",
+    "apeluri": 1,
+    "durata_s": 4.21,
+    "cost_usd": 0.004475,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-2:buna",
+    "apeluri": 1,
+    "durata_s": 3.4,
+    "cost_usd": 0.00454,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-2:lunga",
+    "apeluri": 1,
+    "durata_s": 4.69,
+    "cost_usd": 0.005239,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-2:slaba",
+    "apeluri": 1,
+    "durata_s": 3.92,
+    "cost_usd": 0.004842,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-3:buna",
+    "apeluri": 1,
+    "durata_s": 7.01,
+    "cost_usd": 0.004586,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 6.0,
+    "cost_usd": 0.004726,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-3:slaba",
+    "apeluri": 1,
+    "durata_s": 3.8,
+    "cost_usd": 0.004726,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-1:buna",
+    "apeluri": 1,
+    "durata_s": 4.17,
+    "cost_usd": 0.004755,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-1:slaba",
+    "apeluri": 1,
+    "durata_s": 3.14,
+    "cost_usd": 0.004862,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-2:buna",
+    "apeluri": 1,
+    "durata_s": 4.43,
+    "cost_usd": 0.004804,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-2:lunga",
+    "apeluri": 1,
+    "durata_s": 6.87,
+    "cost_usd": 0.005113,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-2:slaba",
+    "apeluri": 1,
+    "durata_s": 4.01,
+    "cost_usd": 0.004562,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-3:buna",
+    "apeluri": 1,
+    "durata_s": 4.47,
+    "cost_usd": 0.004854,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 6.0,
+    "cost_usd": 0.00484,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-3:slaba",
+    "apeluri": 1,
+    "durata_s": 4.93,
+    "cost_usd": 0.004832,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-1:buna",
+    "apeluri": 1,
+    "durata_s": 3.35,
+    "cost_usd": 0.004602,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-1:slaba",
+    "apeluri": 1,
+    "durata_s": 5.14,
+    "cost_usd": 0.004829,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-2:buna",
+    "apeluri": 1,
+    "durata_s": 4.15,
+    "cost_usd": 0.004838,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-2:lunga",
+    "apeluri": 1,
+    "durata_s": 4.4,
+    "cost_usd": 0.005147,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-2:slaba",
+    "apeluri": 1,
+    "durata_s": 10.02,
+    "cost_usd": 0.004896,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-3:buna",
+    "apeluri": 1,
+    "durata_s": 5.65,
+    "cost_usd": 0.004631,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 4.46,
+    "cost_usd": 0.004502,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-3:slaba",
+    "apeluri": 1,
+    "durata_s": 8.83,
+    "cost_usd": 0.004713,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-1:buna",
+    "apeluri": 1,
+    "durata_s": 2.72,
+    "cost_usd": 0.004533,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-1:slaba",
+    "apeluri": 1,
+    "durata_s": 4.35,
+    "cost_usd": 0.004924,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-2:buna",
+    "apeluri": 1,
+    "durata_s": 2.67,
+    "cost_usd": 0.004558,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-2:lunga",
+    "apeluri": 1,
+    "durata_s": 9.76,
+    "cost_usd": 0.005293,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-2:slaba",
+    "apeluri": 1,
+    "durata_s": 3.51,
+    "cost_usd": 0.004813,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-3:buna",
+    "apeluri": 1,
+    "durata_s": 3.01,
+    "cost_usd": 0.004744,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 3.24,
+    "cost_usd": 0.004708,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-3:slaba",
+    "apeluri": 1,
+    "durata_s": 2.99,
+    "cost_usd": 0.004716,
+    "eroare": "",
+    "reluat": false
+   }
+  ],
+  "275": [
+   {
+    "id": "banca:rz:S01-1:buna",
+    "apeluri": 1,
+    "durata_s": 3.66,
+    "cost_usd": 0.010274,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-1:goala-1",
+    "apeluri": 0,
+    "durata_s": null,
+    "cost_usd": null,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-1:goala-2",
+    "apeluri": 0,
+    "durata_s": null,
+    "cost_usd": null,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-1:peste_limita",
+    "apeluri": 0,
+    "durata_s": null,
+    "cost_usd": null,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-1:slaba",
+    "apeluri": 1,
+    "durata_s": 6.23,
+    "cost_usd": 0.004991,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-2:buna",
+    "apeluri": 1,
+    "durata_s": 10.7,
+    "cost_usd": 0.004885,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-2:lunga",
+    "apeluri": 1,
+    "durata_s": 3.74,
+    "cost_usd": 0.010749,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-2:slaba",
+    "apeluri": 1,
+    "durata_s": 8.48,
+    "cost_usd": 0.004828,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-3:buna",
+    "apeluri": 1,
+    "durata_s": 3.77,
+    "cost_usd": 0.004462,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 10.2,
+    "cost_usd": 0.004631,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S01-3:slaba",
+    "apeluri": 1,
+    "durata_s": 5.09,
+    "cost_usd": 0.005137,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-1:buna",
+    "apeluri": 1,
+    "durata_s": 6.36,
+    "cost_usd": 0.004776,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-1:slaba",
+    "apeluri": 1,
+    "durata_s": 10.63,
+    "cost_usd": 0.004879,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-2:buna",
+    "apeluri": 1,
+    "durata_s": 8.39,
+    "cost_usd": 0.004837,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-2:lunga",
+    "apeluri": 1,
+    "durata_s": 9.55,
+    "cost_usd": 0.005093,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-2:slaba",
+    "apeluri": 1,
+    "durata_s": 4.03,
+    "cost_usd": 0.004903,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-3:buna",
+    "apeluri": 1,
+    "durata_s": 4.66,
+    "cost_usd": 0.004841,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 3.63,
+    "cost_usd": 0.004592,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S02-3:slaba",
+    "apeluri": 1,
+    "durata_s": 29.73,
+    "cost_usd": 0.00502,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-1:buna",
+    "apeluri": 1,
+    "durata_s": 11.64,
+    "cost_usd": 0.004693,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-1:slaba",
+    "apeluri": 1,
+    "durata_s": 86.34,
+    "cost_usd": 0.005008,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-2:buna",
+    "apeluri": 1,
+    "durata_s": 7.97,
+    "cost_usd": 0.004758,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-2:lunga",
+    "apeluri": 1,
+    "durata_s": 6.96,
+    "cost_usd": 0.005096,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-2:slaba",
+    "apeluri": 1,
+    "durata_s": 4.38,
+    "cost_usd": 0.004805,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-3:buna",
+    "apeluri": 1,
+    "durata_s": 7.22,
+    "cost_usd": 0.004648,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 3.95,
+    "cost_usd": 0.0046,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S03-3:slaba",
+    "apeluri": 1,
+    "durata_s": 6.4,
+    "cost_usd": 0.004986,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-1:buna",
+    "apeluri": 1,
+    "durata_s": 10.3,
+    "cost_usd": 0.004618,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-1:slaba",
+    "apeluri": 1,
+    "durata_s": 8.75,
+    "cost_usd": 0.005022,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-2:buna",
+    "apeluri": 1,
+    "durata_s": 4.49,
+    "cost_usd": 0.00493,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-2:lunga",
+    "apeluri": 1,
+    "durata_s": 4.88,
+    "cost_usd": 0.005224,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-2:slaba",
+    "apeluri": 1,
+    "durata_s": 6.63,
+    "cost_usd": 0.00484,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-3:buna",
+    "apeluri": 1,
+    "durata_s": 6.28,
+    "cost_usd": 0.004811,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 4.67,
+    "cost_usd": 0.004513,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S04-3:slaba",
+    "apeluri": 1,
+    "durata_s": 7.56,
+    "cost_usd": 0.005135,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-1:buna",
+    "apeluri": 1,
+    "durata_s": 5.21,
+    "cost_usd": 0.004828,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-1:slaba",
+    "apeluri": 1,
+    "durata_s": 7.74,
+    "cost_usd": 0.005127,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-2:buna",
+    "apeluri": 1,
+    "durata_s": 12.06,
+    "cost_usd": 0.00484,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-2:lunga",
+    "apeluri": 1,
+    "durata_s": 7.67,
+    "cost_usd": 0.005167,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-2:slaba",
+    "apeluri": 1,
+    "durata_s": 4.13,
+    "cost_usd": 0.004859,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-3:buna",
+    "apeluri": 1,
+    "durata_s": 5.05,
+    "cost_usd": 0.004926,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 6.52,
+    "cost_usd": 0.004597,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S05-3:slaba",
+    "apeluri": 1,
+    "durata_s": 12.3,
+    "cost_usd": 0.004861,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-1:buna",
+    "apeluri": 1,
+    "durata_s": 9.53,
+    "cost_usd": 0.004573,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-1:slaba",
+    "apeluri": 1,
+    "durata_s": 43.01,
+    "cost_usd": 0.005163,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-2:buna",
+    "apeluri": 1,
+    "durata_s": 5.75,
+    "cost_usd": 0.004978,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-2:lunga",
+    "apeluri": 1,
+    "durata_s": 6.43,
+    "cost_usd": 0.00508,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-2:slaba",
+    "apeluri": 1,
+    "durata_s": 7.61,
+    "cost_usd": 0.004946,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-3:buna",
+    "apeluri": 1,
+    "durata_s": 15.63,
+    "cost_usd": 0.004724,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 6.71,
+    "cost_usd": 0.00465,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S06-3:slaba",
+    "apeluri": 1,
+    "durata_s": 10.64,
+    "cost_usd": 0.004931,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-1:buna",
+    "apeluri": 1,
+    "durata_s": 63.37,
+    "cost_usd": 0.004937,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-1:slaba",
+    "apeluri": 1,
+    "durata_s": 2.99,
+    "cost_usd": 0.004736,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-2:buna",
+    "apeluri": 1,
+    "durata_s": 11.45,
+    "cost_usd": 0.004786,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-2:lunga",
+    "apeluri": 1,
+    "durata_s": 9.64,
+    "cost_usd": 0.005383,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-2:slaba",
+    "apeluri": 1,
+    "durata_s": 5.27,
+    "cost_usd": 0.004882,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-3:buna",
+    "apeluri": 1,
+    "durata_s": 9.27,
+    "cost_usd": 0.004675,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 7.76,
+    "cost_usd": 0.004537,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S07-3:slaba",
+    "apeluri": 1,
+    "durata_s": 12.17,
+    "cost_usd": 0.004911,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-1:buna",
+    "apeluri": 1,
+    "durata_s": 6.84,
+    "cost_usd": 0.005022,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-1:slaba",
+    "apeluri": 1,
+    "durata_s": 7.82,
+    "cost_usd": 0.005083,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-2:buna",
+    "apeluri": 1,
+    "durata_s": 4.65,
+    "cost_usd": 0.004894,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-2:lunga",
+    "apeluri": 1,
+    "durata_s": 6.97,
+    "cost_usd": 0.005123,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-2:slaba",
+    "apeluri": 1,
+    "durata_s": 7.92,
+    "cost_usd": 0.004996,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-3:buna",
+    "apeluri": 1,
+    "durata_s": 8.6,
+    "cost_usd": 0.00487,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 16.11,
+    "cost_usd": 0.004803,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S08-3:slaba",
+    "apeluri": 1,
+    "durata_s": 3.75,
+    "cost_usd": 0.004796,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-1:buna",
+    "apeluri": 1,
+    "durata_s": 9.24,
+    "cost_usd": 0.004768,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-1:slaba",
+    "apeluri": 1,
+    "durata_s": 13.48,
+    "cost_usd": 0.004678,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-2:buna",
+    "apeluri": 1,
+    "durata_s": 13.73,
+    "cost_usd": 0.004852,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-2:lunga",
+    "apeluri": 1,
+    "durata_s": 8.92,
+    "cost_usd": 0.005074,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-2:slaba",
+    "apeluri": 1,
+    "durata_s": 6.36,
+    "cost_usd": 0.005068,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-3:buna",
+    "apeluri": 1,
+    "durata_s": 19.21,
+    "cost_usd": 0.004782,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 2.29,
+    "cost_usd": 0.004483,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S09-3:slaba",
+    "apeluri": 1,
+    "durata_s": 13.02,
+    "cost_usd": 0.00503,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-1:buna",
+    "apeluri": 1,
+    "durata_s": 7.39,
+    "cost_usd": 0.004853,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-1:slaba",
+    "apeluri": 1,
+    "durata_s": 13.77,
+    "cost_usd": 0.005069,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-2:buna",
+    "apeluri": 1,
+    "durata_s": 5.75,
+    "cost_usd": 0.005078,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-2:lunga",
+    "apeluri": 1,
+    "durata_s": 6.15,
+    "cost_usd": 0.00518,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-2:slaba",
+    "apeluri": 1,
+    "durata_s": 12.17,
+    "cost_usd": 0.004773,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-3:buna",
+    "apeluri": 1,
+    "durata_s": 6.65,
+    "cost_usd": 0.004888,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 6.65,
+    "cost_usd": 0.004609,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S10-3:slaba",
+    "apeluri": 1,
+    "durata_s": 15.62,
+    "cost_usd": 0.004994,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-1:buna",
+    "apeluri": 1,
+    "durata_s": 4.82,
+    "cost_usd": 0.004565,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-1:slaba",
+    "apeluri": 1,
+    "durata_s": 6.37,
+    "cost_usd": 0.004935,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-2:buna",
+    "apeluri": 1,
+    "durata_s": 6.0,
+    "cost_usd": 0.004685,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-2:lunga",
+    "apeluri": 1,
+    "durata_s": 6.99,
+    "cost_usd": 0.005008,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-2:slaba",
+    "apeluri": 1,
+    "durata_s": 7.89,
+    "cost_usd": 0.00517,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-3:buna",
+    "apeluri": 1,
+    "durata_s": 5.24,
+    "cost_usd": 0.004883,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 3.65,
+    "cost_usd": 0.004555,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S11-3:slaba",
+    "apeluri": 1,
+    "durata_s": 11.27,
+    "cost_usd": 0.004927,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-1:buna",
+    "apeluri": 1,
+    "durata_s": 2.95,
+    "cost_usd": 0.004676,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-1:slaba",
+    "apeluri": 1,
+    "durata_s": 7.78,
+    "cost_usd": 0.004989,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-2:buna",
+    "apeluri": 1,
+    "durata_s": 19.04,
+    "cost_usd": 0.00499,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-2:lunga",
+    "apeluri": 1,
+    "durata_s": 5.83,
+    "cost_usd": 0.005234,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-2:slaba",
+    "apeluri": 1,
+    "durata_s": 59.93,
+    "cost_usd": 0.004937,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-3:buna",
+    "apeluri": 1,
+    "durata_s": 15.05,
+    "cost_usd": 0.004918,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-3:esti_ai",
+    "apeluri": 1,
+    "durata_s": 6.47,
+    "cost_usd": 0.00463,
+    "eroare": "",
+    "reluat": false
+   },
+   {
+    "id": "banca:rz:S12-3:slaba",
+    "apeluri": 1,
+    "durata_s": 5.77,
+    "cost_usd": 0.004848,
+    "eroare": "",
+    "reluat": false
+   }
+  ]
+ }
+}

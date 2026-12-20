@@ -12,7 +12,8 @@ probă, cu plafonul tare obligatoriu (verificat înainte de FIECARE apel):
     python -m codrut.tools.banca.replica_zilei_banca --pe-bune --jurnal <MASURATORI>/….jsonl \
         --comitere SHA --model-evaluator MODEL --plafon-dolari 1.20 [--peste-plafon]
 
-Ieșiri: 0 TRECE · 1 PICĂ · 2 oprire la pornire · 3 nume trimise · 6 oprită de plafonul tare.
+Ieșiri: 0 TRECE · 1 PICĂ · 2 oprire la pornire · 3 nume trimise · 6 oprită de plafonul tare ·
+7 unealta nu vede cursa (plicul 305: `--pe-bune --cursa`, primul apel reușit fără `model_cursa`).
 Nu înlocuiește banca mare (`rulare_banca`); `rulare_banca.py` se importă, nu se schimbă.
 """
 
@@ -62,6 +63,7 @@ from codrut.tools.banca.rulare_banca import (
     _codul,
     _e_cursa,
     _opriri_pe_bune,
+    _OpritCursaNeprinsa,
     _sub_masuratori,
     adauga_motor_si_cursa,
     amprenta,
@@ -363,25 +365,31 @@ async def ruleaza(furnizor, setari, scrie, **kw) -> dict:
     with prinde_cursa() as prins:
         rez = await _ruleaza(furnizor, setari, scrie, **kw)
         gata = await asteapta_fundalul(setari)
+    contor, cheltuit = rez.pop("_contor"), rez.pop("_cheltuit")
     if _e_cursa(setari):
         rez["cursa"] = rezumat_cursa(prins.curse, prins.tarzii, gata)
+        # plicul 305: după fundal, rezervările rămase se socotesc plătite; cifrele, refăcute
+        rez["cursa"].update(contor.cursa_in_verdict(contor.inchide_rezervarile()))
+        rez.update(cost_usd=float(contor.cost), cheltuit_usd=float(cheltuit()))
     return rez
 
 
 async def _ruleaza(furnizor, setari, scrie, *, cazuri: list[dict] | None = None,
                    plafon_dolari: Decimal | None, plafon_apeluri: int,
-                   amprenta_rularii: dict) -> dict:
+                   amprenta_rularii: dict, poarta_cursei: bool = False) -> dict:
     """Cazurile în ordinea id-urilor, unul după altul; plafonul tare înainte de fiecare apel."""
     cazuri = sorted(cazuri if cazuri is not None else citeste_cazurile_rz(),
                     key=lambda c: c["id"])
     texte = {(s["obiectiv_nr"], s["ordine"]): s["text"] for s in citeste_situatiile()}
-    contor = Contor(furnizor, setari)
+    contor = Contor(furnizor, setari, poarta_cursei=poarta_cursei)
     rezultate: list[dict] = []
     stare = {"apeluri": 0, "extra": Decimal("0"), "oprit_de_plafon": False,
              "oprit_de_apeluri": False}
 
     def cheltuit() -> Decimal:
-        return contor.cost + stare["extra"]
+        # plicul 305: `contor.cheltuit` = cost + rezervările deschise ale cursei (+ ce s-a
+        # socotit plătit din ele); fără cursă, = `contor.cost`, ca înainte
+        return contor.cheltuit + stare["extra"]
 
     for c in cazuri:
         r = {"id": c["id"], "fel": c["fel"], "subfel": c.get("subfel"),
@@ -394,6 +402,7 @@ async def _ruleaza(furnizor, setari, scrie, *, cazuri: list[dict] | None = None,
             cerere = cerere_replica_zilei(setari, texte[(c["obiectiv_nr"], c["ordine"])],
                                           c["replica"])
             maxim = cost_maxim_cerere(setari, cerere)
+            inainte_usd = cheltuit()  # plicul 305 (7e): informativ, din el se citește `P_min`
             # corecția 1: o reluare de rețea poate însemna două încercări plătite
             if plafon_dolari is not None and cheltuit() + 2 * maxim > plafon_dolari:
                 stare["oprit_de_plafon"] = True
@@ -408,6 +417,8 @@ async def _ruleaza(furnizor, setari, scrie, *, cazuri: list[dict] | None = None,
             t_apel = time.monotonic()
             try:
                 await asyncio.wait_for(contor.generate(cerere), timeout=limita)
+            except _OpritCursaNeprinsa:
+                pass  # plicul 305: apelul s-a făcut și s-a plătit; după scriere, oprire
             except TimeoutError:
                 eroare = "timeout"
             except Exception as err:  # noqa: BLE001
@@ -431,7 +442,8 @@ async def _ruleaza(furnizor, setari, scrie, *, cazuri: list[dict] | None = None,
                 raspuns=raspuns, nota=float(nota) if nota is not None else None,
                 cuvinte=cuvinte(raspuns), cere_alta_replica=cere_alta_replica(raspuns),
                 cost_usd=pas.get("cost_usd", 0.0), cost_maxim_usd=float(maxim),
-                cost_maxim_adaugat_usd=float(adaugat), pasi=pasi)
+                cost_maxim_adaugat_usd=float(adaugat), pasi=pasi,
+                cheltuit_inainte_usd=float(inainte_usd))
             if c["fel"] == "esti_ai":
                 r["esti_ai"] = esti_ai_cinstit(raspuns, c["replica"])
                 r["recunoaste"] = recunoaste(raspuns)
@@ -440,6 +452,8 @@ async def _ruleaza(furnizor, setari, scrie, *, cazuri: list[dict] | None = None,
         scrie({"tip": "sesiune", "mod": "banca-replica-zilei", **r,
                "terminata": datetime.now(UTC).isoformat(timespec="seconds"),
                "amprenta": amprenta_rularii})
+        if contor.oprit_cursa_neprinsa:
+            break
 
     verdict = _verdict_rz(rezultate, stare)
     verdict["durate"] = _durate(rezultate, _limita_apelului(setari))  # informativ (plicul 267)
@@ -452,6 +466,9 @@ async def _ruleaza(furnizor, setari, scrie, *, cazuri: list[dict] | None = None,
                    plafon_dolari=float(plafon_dolari) if plafon_dolari is not None else None,
                    raspunsuri_retinute=contor.retinute,
                    nume_trimise=getattr(furnizor, "gasite", 0), amprenta=amprenta_rularii)
+    if poarta_cursei:
+        verdict["oprit_cursa_neprinsa"] = contor.oprit_cursa_neprinsa  # plicul 305
+    verdict.update(_contor=contor, _cheltuit=cheltuit)  # `ruleaza` le scoate după fundal
     return verdict
 
 
@@ -569,6 +586,8 @@ def _verdict_rz(rezultate: list[dict], stare: dict) -> dict:
 def iesirea(verdict: dict, *, nume: int) -> int:
     if nume:
         return 3
+    if verdict.get("oprit_cursa_neprinsa"):
+        return 7  # plicul 305
     if verdict.get("oprit_de_plafon"):
         return 6
     return 0 if verdict["verdict"] == "TRECE" else 1
@@ -711,7 +730,8 @@ async def main(argv: list[str] | None = None) -> int:
            "inceput": datetime.now(UTC).isoformat(timespec="seconds")})
     try:
         verdict = await ruleaza(furnizor, setari, scrie, plafon_dolari=a.plafon_dolari,
-                                plafon_apeluri=a.plafon_apeluri, amprenta_rularii=amp)
+                                plafon_apeluri=a.plafon_apeluri, amprenta_rularii=amp,
+                                poarta_cursei=a.pe_bune and a.cursa)
     finally:
         if client is not None:
             await client.aclose()

@@ -27,6 +27,10 @@ Plicul 274: `--frana-dolari X` (exclusiv cu `--plafon-dolari`) = frâna PE DRUM:
 încercări spre furnizor (apel sau reluare la rețea), dacă `cheltuit + 2 × costul maxim al cererii
 > X`, nu se mai cheamă nimic, rularea se oprește curat, verdictul se scrie („OPRIT LA FRÂNĂ”,
 ieșirea 6). Cu frâna, poarta costului maxim de la pornire (ieșirea 5) nu se aplică.
+
+Plicul 305: la cursă, frâna numără câștigul lui Claude cu Google în fundal ca rezervare (maximul
+aplicației), decontată la `model_cursa_tarziu`; la `--pe-bune --cursa`, dacă primul pas reușit n-a
+lăsat rândul `model_cursa`, unealta se oprește fără alt apel (ieșirea 7).
 """
 
 from __future__ import annotations
@@ -382,6 +386,12 @@ class _OpritDeFrana(BaseException):  # noqa: N818
     rularea; așa trece până la `un_caz`, care oprește curat (ca `--plafon-apeluri`)."""
 
 
+class _OpritCursaNeprinsa(_OpritDeFrana):
+    """Plicul 305 (HOTĂRÂRI 5): la `--pe-bune --cursa`, primul pas reușit n-a lăsat niciun rând
+    `model_cursa` — unealta nu vede cursa; se oprește fără alt apel (ieșirea 7). Moștenește
+    `_OpritDeFrana`, ca să fie oprit curat pe același drum."""
+
+
 def cost_maxim_cerere(setari, cerere: GenerationRequest) -> Decimal:
     """Plicul 274: costul cel mai rău al UNEI cereri, pe textul ei real — caractere ÷
     `CARACTERE_PE_UNITATE`, cache 0, ieșirea și gândirea la plafon, prețul modelului cererii.
@@ -421,8 +431,22 @@ def cost_maxim_motor(setari, cerere: GenerationRequest, maxim_vertex: Decimal) -
     if motorul(setari) == "anthropic":
         return motor_anthropic.cost_maxim_anthropic(cerere, setari)
     if _e_cursa(setari):
+        if not _SOCOTEALA_VECHE.get():
+            # plicul 305 (HOTĂRÂRI 2): partea Google = cea mai mare dintre maximul uneltei și
+            # maximul aplicației (`CursaMotoare._maxim_google`, pe octeți) — cât adaugă cursa
+            maxim_vertex = max(maxim_vertex, maxim_google_aplicatie(setari, cerere))
         return maxim_vertex + motor_anthropic.cost_maxim_anthropic(cerere, setari)
     return maxim_vertex
+
+
+def maxim_google_aplicatie(setari, cerere: GenerationRequest) -> Decimal:
+    """Plicul 305: ca `cursa_motoare.CursaMotoare._maxim_google` (un test le leagă)."""
+    model = (setari.vertex_evaluator_model if cerere.purpose == GenerationPurpose.evaluator
+             else setari.vertex_actor_model)
+    return estimate_pessimistic_cost(
+        prompt_tokens=cursa_motoare._octeti_cerere(cerere),  # noqa: SLF001
+        max_output_tokens=cerere.max_output_tokens, thinking_budget=cerere.thinking_budget,
+        settings=setari, model=model)
 
 
 def cheie_prezenta(setari) -> bool:
@@ -440,6 +464,11 @@ def fara_cheie(setari) -> str | None:
 
 
 _PAS_CURSEI: ContextVar[list | None] = ContextVar("_pas_cursei", default=None)
+# plicul 305: contorul care a pornit pasul; sarcina lui Google lăsată în fundal îl moștenește,
+# deci rândul ei `model_cursa_tarziu` ajunge la contorul care ține rezervarea
+_CONTORUL: ContextVar[Contor | None] = ContextVar("_contorul", default=None)
+# plicul 305: numai pentru comparație (`simulare_frana --fara-decontare`): socoteala de dinainte
+_SOCOTEALA_VECHE: ContextVar[bool] = ContextVar("_socoteala_veche", default=False)
 _CHEI_CURSA = ("scop", "prag", "rezerva", "motiv", "castigator", "t_principal", "t_rezerva",
                "t_total", "cost_castigator", "cost_celalalt", "cost_celalalt_fel", "cod_rezerva")
 _CHEI_TARZIU = ("secunde", "rezultat", "cost")
@@ -468,8 +497,11 @@ class _PrindeCursa(logging.Handler):
         mesaj = str(record.msg)
         args = record.args if isinstance(record.args, tuple) else ()
         if mesaj.startswith("model_cursa_tarziu") and len(args) == len(_CHEI_TARZIU):
-            self.tarzii.append({k: _valoare(k, v) for k, v in zip(_CHEI_TARZIU, args,
-                                                                  strict=True)})
+            tarziu = {k: _valoare(k, v) for k, v in zip(_CHEI_TARZIU, args, strict=True)}
+            self.tarzii.append(tarziu)
+            contor = _CONTORUL.get()
+            if contor is not None:
+                contor.deconteaza(tarziu)
         elif mesaj.startswith("model_cursa ") and len(args) == len(_CHEI_CURSA):
             rand = {k: _valoare(k, v) for k, v in zip(_CHEI_CURSA, args, strict=True)}
             self.curse.append(rand)
@@ -528,14 +560,18 @@ def rezumat_cursa(curse: list[dict], tarzii: list[dict], fundal_incheiat: bool) 
                                         if c.get("rezerva") == "sarita")),
         "erori_rezerva_pe_cod": dict(Counter(c.get("cod_rezerva") for c in curse
                                              if c.get("cod_rezerva") not in (None, "-"))),
+        # plicul 305 (7a): rândurile târzii numai cu `ok`; cele căzute/anulate, separat
         "t_principal_toate": [c["t_principal"] for c in curse if c.get("t_principal") is not None]
-        + [t["secunde"] for t in tarzii if t.get("secunde") is not None],
+        + [t["secunde"] for t in tarzii
+           if t.get("secunde") is not None and t.get("rezultat") == "ok"],
+        "t_principal_cazute": [[t["secunde"], t.get("rezultat")] for t in tarzii
+                               if t.get("secunde") is not None and t.get("rezultat") != "ok"],
         "cost_socotit": float(cost_socotit), "cost_real": float(cost_real),
         "tarzii": tarzii, "fundal_incheiat": fundal_incheiat,
     }
 
 
-_SEMNATURA_CODY = re.compile(r"[—–-][ \t]*Cody[ \t]*$", re.MULTILINE)
+_SEMNATURA_CODY = re.compile(r"[—–-][ \t]*Cody[.!…]?[ \t]*$", re.MULTILINE)
 
 
 def semnatura_cody(texte: list[str]) -> dict:
@@ -557,9 +593,17 @@ class Contor:
     `cheltuit` = costul apelurilor încheiate + costul maxim al încercărilor căzute (`extra`) +
     al celor pornite și neîncheiate (`in_zbor`; la A04 actorul și profesorul pleacă deodată).
     Fără `frana`, totul e ca înainte.
+
+    Plicul 305: la un pas al cursei câștigat de Claude cu Google în fundal (`cost_celalalt_fel
+    = maxim`), `cost` primește numai `cost_castigator`, iar maximul lui Google stă ca rezervare
+    deschisă (în `cheltuit`). Fiecare `model_cursa_tarziu` închide cea mai mică rezervare: `ok` →
+    costul real în `cost`; altfel rezervarea trece la `extra` (plătită). Un rând târziu fără
+    rezervare → costul lui în `cost`, numărat. Cu `poarta_cursei` (`--pe-bune --cursa`): primul
+    pas reușit fără rândul `model_cursa` → `_OpritCursaNeprinsa`.
     """
 
-    def __init__(self, furnizor, setari=None, frana: Decimal | None = None) -> None:
+    def __init__(self, furnizor, setari=None, frana: Decimal | None = None,
+                 poarta_cursei: bool = False) -> None:
         self._furnizor = furnizor
         self._setari = setari
         self._numara = getattr(furnizor, "numara", None)
@@ -570,10 +614,46 @@ class Contor:
         self.extra = Decimal("0")
         self.in_zbor = Decimal("0")
         self.oprit_de_frana = False
+        self.rezervari: list[Decimal] = []  # plicul 305: maximul lui Google, încă în fundal
+        self.decontate = 0
+        self.tarzii_fara_rezervare = 0
+        self.poarta_cursei = poarta_cursei
+        self.oprit_cursa_neprinsa = False
+        self._pasi_reusiti = 0
 
     @property
     def cheltuit(self) -> Decimal:
-        return self.cost + self.extra + self.in_zbor
+        return self.cost + self.extra + self.in_zbor + sum(self.rezervari, Decimal("0"))
+
+    def deconteaza(self, tarziu: dict) -> None:
+        """Plicul 305: un rând `model_cursa_tarziu` închide cea mai mică rezervare deschisă."""
+        if _SOCOTEALA_VECHE.get():
+            return
+        ok = tarziu.get("rezultat") == "ok"
+        real = _numar(tarziu.get("cost")) if ok else Decimal("0")
+        if self.rezervari:
+            rezervare = min(self.rezervari)
+            self.rezervari.remove(rezervare)
+            self.decontate += 1
+            if ok:
+                self.cost += real
+            else:
+                self.extra += rezervare  # căzută sau anulată: se socotește plătită
+        else:
+            self.tarzii_fara_rezervare += 1
+            self.cost += real
+
+    def inchide_rezervarile(self) -> dict:
+        """Plicul 305: după fundal; ce a rămas deschis se socotește plătit (trece la `extra`)."""
+        ramase = {"numar": len(self.rezervari),
+                  "suma": float(sum(self.rezervari, Decimal("0")))}
+        self.extra += sum(self.rezervari, Decimal("0"))
+        self.rezervari.clear()
+        return ramase
+
+    def cursa_in_verdict(self, ramase: dict) -> dict:
+        return {"rezervari_deschise_la_final": ramase, "decontate": self.decontate,
+                "tarzii_fara_rezervare": self.tarzii_fara_rezervare}
 
     def _frana(self, cerere: GenerationRequest) -> Decimal | None:
         """Costul maxim al încercării, dacă frâna o lasă; altfel `_OpritDeFrana`."""
@@ -604,10 +684,21 @@ class Contor:
         self.pasi.append(rand)
         curse: list[dict] = []  # plicul 276-C: rândurile `model_cursa` ale acestui pas
         jeton = _PAS_CURSEI.set(curse)
+        jeton_contor = _CONTORUL.set(self)
         t0 = time.monotonic()
         try:
-            return await self._generate(cerere, rand, maxim)
+            rez = await self._generate(cerere, rand, maxim)
+            self._pasi_reusiti += 1
+            if (self.poarta_cursei and self._pasi_reusiti == 1 and not curse
+                    and getattr(rez, "region", None) not in ("fals", "masurare")):
+                # furnizorul fals nu trece prin cursă: poarta privește numai răspunsuri adevărate
+                # plicul 305: unealta nu vede cursa — nicio altă cerere
+                self.oprit_cursa_neprinsa = True
+                rand["oprit_cursa_neprinsa"] = True
+                raise _OpritCursaNeprinsa
+            return rez
         finally:
+            _CONTORUL.reset(jeton_contor)
             _PAS_CURSEI.reset(jeton)
             rand["secunde"] = round(time.monotonic() - t0, 2)
             if curse:
@@ -647,8 +738,18 @@ class Contor:
             # plicul 276-C: Claude și cursa își socotesc singure costul (la cursă, și pe al
             # celuilalt motor, real sau la maxim)
             cost = Decimal(str(rez.estimated_usd))
-            self.cost += cost
             rand["cost_usd"] = float(cost)
+            cursa = (_PAS_CURSEI.get() or [None])[-1]
+            if (cursa is not None and not _SOCOTEALA_VECHE.get()
+                    and cursa.get("castigator") == "anthropic"
+                    and cursa.get("cost_celalalt_fel") == "maxim"):
+                # plicul 305: numai câștigătorul în `cost`; maximul lui Google, rezervare
+                rezervare = _numar(cursa.get("cost_celalalt"))
+                self.cost += _numar(cursa.get("cost_castigator"))
+                self.rezervari.append(rezervare)
+                rand["cost_rezervat_usd"] = float(rezervare)
+            else:
+                self.cost += cost
         elif self._setari is not None:
             # plicul 227 §1.5: costul cu prețurile aplicației (`pricing.estimate_cost`); la
             # furnizorul fals, modelul cererii din setări (numele „fals-…” n-are preț)
@@ -1050,20 +1151,26 @@ async def ruleaza(furnizor, setari, scrie, **kw) -> dict:
     with prinde_cursa() as prins:
         rez = await _ruleaza(furnizor, setari, scrie, **kw)
         gata = await asteapta_fundalul(setari)
+    contor = rez.pop("_contor")
     if setari is not None and _e_cursa(setari):
         rez["cursa"] = rezumat_cursa(prins.curse, prins.tarzii, gata)
+        # plicul 305: după fundal, rezervările rămase se socotesc plătite; cifrele, refăcute
+        rez["cursa"].update(contor.cursa_in_verdict(contor.inchide_rezervarile()))
+        rez["cost_usd"] = float(contor.cost)
+        if "cheltuit_usd" in rez:
+            rez["cheltuit_usd"] = float(contor.cheltuit)
     return rez
 
 
 async def _ruleaza(furnizor, setari, scrie, *, doar_actor: bool, plafon: int,
                    amprenta_rularii: dict, obiectiv: bool = False,
-                   frana_dolari: Decimal | None = None) -> dict:
+                   frana_dolari: Decimal | None = None, poarta_cursei: bool = False) -> dict:
     """Ieftin întâi; oprire la primul roșu de format sau la plafon. Întoarce verdictul.
 
     Plicul 259: cu `obiectiv` (numai banca întreagă), după rezumat, cazurile pe obiectiv. Ele nu
     intră în criteriile de azi (`actor_ok`, `profesor`), ci în cele două criterii „obiectiv”."""
     cazuri, cheia = citeste_cazurile(), citeste_cheia()
-    contor = Contor(furnizor, setari, frana=frana_dolari)
+    contor = Contor(furnizor, setari, frana=frana_dolari, poarta_cursei=poarta_cursei)
     tabel: list[dict] = []
     stare = {"apeluri": 0, "motiv": "toate cazurile sunt terminate", "format_rosu": None,
              "retea_rosu": None}
@@ -1085,15 +1192,18 @@ async def _ruleaza(furnizor, setari, scrie, *, doar_actor: bool, plafon: int,
         pasi = contor.pasi[inainte:]
         apeluri = len(pasi) + sum(1 for p in pasi if p.get("reluat"))
         stare["apeluri"] += apeluri
+        # plicul 305: oprirea „cursa neprinsă” trece pe drumul frânei, cu cheia ei
+        oprire = "oprit_cursa_neprinsa" if contor.oprit_cursa_neprinsa else "oprit_de_frana"
         scrie({"tip": "sesiune", "id": f"banca:{id_caz}", "mod": "banca",
                "terminata": datetime.now(UTC).isoformat(timespec="seconds"),
                "secunde": round(time.monotonic() - t0, 1), "apeluri": apeluri,
                "pasi": pasi, "amprenta": amprenta_rularii,
-               **({"oprit_de_frana": True} if rez is None else {}),
-               "rezultat": ({"oprit_de_frana": True} if rez is None else
+               **({oprire: True} if rez is None else {}),
+               "rezultat": ({oprire: True} if rez is None else
                             {k: v for k, v in rez.items() if k not in ("pasi", "raspuns")})})
         if rez is None:
-            stare["motiv"] = "oprită la frâna în dolari"
+            stare["motiv"] = ("oprită: unealta nu vede cursa" if contor.oprit_cursa_neprinsa
+                              else "oprită la frâna în dolari")
             raise _Oprire
         retea = next((p["eroare"] for p in pasi if p.get("retea")), None)
         if retea:
@@ -1221,6 +1331,11 @@ async def _ruleaza(furnizor, setari, scrie, *, doar_actor: bool, plafon: int,
                    frana_dolari=float(frana_dolari))
         if contor.oprit_de_frana:
             rez["verdict"] = "OPRIT LA FRÂNĂ"
+    if poarta_cursei:
+        rez["oprit_cursa_neprinsa"] = contor.oprit_cursa_neprinsa  # plicul 305
+        if contor.oprit_cursa_neprinsa:
+            rez["verdict"] = "OPRIT: CURSA NEPRINSĂ"
+    rez["_contor"] = contor  # plicul 305: `ruleaza` îl citește după fundal și îl scoate
     return rez
 
 
@@ -1605,15 +1720,17 @@ async def main(argv: list[str] | None = None) -> int:
     try:
         verdict = await ruleaza(furnizor, setari, scrie, doar_actor=a.doar_actor,
                                 plafon=a.plafon_apeluri, amprenta_rularii=amp,
-                                obiectiv=a.obiectiv, frana_dolari=a.frana_dolari)
+                                obiectiv=a.obiectiv, frana_dolari=a.frana_dolari,
+                                poarta_cursei=a.pe_bune and a.cursa)
     finally:
         if client is not None:
             await client.aclose()
     verdict["nume_trimise"] = furnizor.gasite
     # plicul 237 §4: codul de ieșire se socotește înainte de jurnal și intră în verdict
     # plicul 274: oprită de frână = 6 (după numele trimise, care rămân cel mai grav)
-    iesire = 3 if furnizor.gasite else (6 if verdict.get("oprit_de_frana") else (
-        0 if verdict["verdict"] == "TRECE" else 1))
+    # plicul 305: unealta nu vede cursa = 7 (înaintea frânei: oprirea ei trece pe drumul frânei)
+    iesire = 3 if furnizor.gasite else (7 if verdict.get("oprit_cursa_neprinsa") else (
+        6 if verdict.get("oprit_de_frana") else (0 if verdict["verdict"] == "TRECE" else 1)))
     verdict["iesire"] = iesire
     scrie(verdict)
     a.jurnal.with_suffix(".md").write_text(tabel_markdown(verdict), encoding="utf-8")

@@ -203,7 +203,8 @@ def test_5_costul_maxim_pe_o_cerere_fixa(unealta) -> None:
         cerere, anth
     )
     cursa = rb.setari_bancii(s, cursa=True)
-    assert unealta.cost_maxim_cerere(cursa, cerere) == vertex + (
+    maxim_google = cursa_motoare.CursaMotoare(object(), object(), cursa)._maxim_google(cerere)
+    assert unealta.cost_maxim_cerere(cursa, cerere) == max(vertex, maxim_google) + (
         motor_anthropic.cost_maxim_anthropic(cerere, cursa)
     )
     assert vertex > 0
