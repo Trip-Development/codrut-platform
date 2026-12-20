@@ -691,6 +691,8 @@ async def main(argv: list[str] | None = None) -> int:
         "vertex_actor_model": a.model,
         "vertex_evaluator_model": a.model_evaluator or a.model,
         "vertex_region": a.destinatie,
+        # Plicul 315 (CI-276C1-4): unealta nu pornește cursa, oricare ar fi mediul.
+        "motor2_cursa_enabled": False,
     })
     numarator = Numarator()
     client = httpx.AsyncClient(

@@ -312,7 +312,10 @@ class CursaMotoare:
     ) -> GenerationResult:
         r = g.result()
         if c.done() and not c.cancelled() and c.exception() is None:
-            cost_c, fel, cod = c.result().estimated_usd, "real", "gol_rezerva"
+            # Plicul 315: Claude a dat text în același pas, dar a pierdut la egalitate:
+            # rezerva a pornit și n-a greșit.
+            cod = "-" if _are_text(c.result()) else "gol_rezerva"
+            cost_c, fel = c.result().estimated_usd, "real"
         elif c.done() and not c.cancelled():
             exc_c = c.exception()
             assert exc_c is not None
@@ -321,7 +324,7 @@ class CursaMotoare:
             c.cancel()
             await asyncio.gather(c, return_exceptions=True)
             cost_c, fel, cod = self._maxim_claude(request), "maxim", "anulata"
-        rezerva = "eroare" if cod not in ("anulata",) else "pornita"
+        rezerva = "eroare" if cod not in ("anulata", "-") else "pornita"
         self._jurnal(
             scop,
             prag,
@@ -401,7 +404,9 @@ class CursaMotoare:
         )
         if exc_g is not None:
             # Eroarea lui Google, cu costul lui Claude atașat (ca la 234).
-            exc_g.cost_risipit_usd = cost_c  # type: ignore[attr-defined]
+            # Plicul 315: se adună la costul pus deja pe eroare (de ex. de ComutareMotoare).
+            dinainte = Decimal(str(getattr(exc_g, "cost_risipit_usd", 0) or 0))
+            exc_g.cost_risipit_usd = dinainte + cost_c  # type: ignore[attr-defined]
             raise exc_g
         r = g.result()
         return dataclasses.replace(r, estimated_usd=r.estimated_usd + cost_c)
