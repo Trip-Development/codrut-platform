@@ -10198,6 +10198,11 @@
           "state": {
             "$ref": "#/components/schemas/SessionState"
           },
+          "text_treptat": {
+            "default": false,
+            "title": "Text Treptat",
+            "type": "boolean"
+          },
           "turn_count": {
             "default": 0,
             "title": "Turn Count",
@@ -27943,6 +27948,111 @@
           }
         },
         "summary": "Submit Practice Turn",
+        "tags": [
+          "practice"
+        ]
+      }
+    },
+    "/api/practice/sessions/{session_id}/turns/treptat": {
+      "post": {
+        "description": "Ca ruta veche, dar r\u0103spunsul personajului vine pe buc\u0103\u021bi (SSE) \u2014 plicul 312.",
+        "operationId": "submit_practice_turn_treptat_api_practice_sessions__session_id__turns_treptat_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeTurnCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeTurnSubmitResponse"
+                }
+              },
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Submit Practice Turn Treptat",
         "tags": [
           "practice"
         ]

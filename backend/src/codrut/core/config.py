@@ -172,6 +172,12 @@ class Settings(BaseSettings):
     # neschimbat (întoarcere fără cod).
     practice_nota_in_fundal: bool = True
 
+    # Plicul 312 — textul care apare treptat: la jocul de rol, răspunsul personajului vine pe
+    # bucăți, pe ușa nouă `POST …/turns/treptat`. false = ușa nouă răspunde 404 și totul merge
+    # ca azi (întoarcere fără cod). Nu apare în niciun compose: pe live nu se aprinde fără o
+    # comitere.
+    practice_text_treptat_enabled: bool = False
+
     # plicul 267 — la «o replică pe zi» răspunsul vine din fundal, fără anulare la 15 s;
     # false = drumul de dinainte, neschimbat (întoarcere fără cod). Exersarea nu-l citește.
     replica_zilei_raspuns_in_fundal: bool = True

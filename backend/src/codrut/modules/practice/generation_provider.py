@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import inspect
+import json
 import logging
 import time
 from decimal import Decimal
@@ -128,6 +130,8 @@ class LocalGenerationProvider:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.recorded_requests: list[GenerationRequest] = []
+        # Plicul 312: pauza dintre cele trei bucăți ale fluxului local (0 = fără pauză).
+        self.pauza_bucati_s: float = 0.0
 
     async def generate(self, request: GenerationRequest) -> GenerationResult:
         self.recorded_requests.append(request)
@@ -155,6 +159,21 @@ class LocalGenerationProvider:
             finish_reason="STOP",
             estimated_usd=estimated_usd,
         )
+
+    async def generate_stream(self, request: GenerationRequest, la_delta) -> GenerationResult:
+        """Ca `generate`, cu textul trimis în 3 bucăți — plicul 312 (motorul testelor)."""
+        rezultat = await self.generate(request)
+        text = rezultat.text
+        n = len(text)
+        bucati = (text[: n // 3], text[n // 3 : 2 * n // 3], text[2 * n // 3 :])
+        for i, bucata in enumerate(bucati):
+            if i:
+                await asyncio.sleep(self.pauza_bucati_s)
+            if bucata:
+                r = la_delta(bucata)
+                if inspect.isawaitable(r):
+                    await r
+        return rezultat
 
     async def transcribe_audio(
         self,
@@ -374,6 +393,156 @@ class VertexGenerationProvider:
             region=self.settings.vertex_region,
             finish_reason=finish_reason,
             estimated_usd=estimated_usd,
+        )
+
+    def _build_url_flux(self, model: str) -> str:
+        """Adresa fluxului — plicul 312: aceeași cu `_build_url`, cu `:streamGenerateContent`."""
+        baza = self._build_url(model)
+        return baza[: -len(":generateContent")] + ":streamGenerateContent?alt=sse"
+
+    async def generate_stream(self, request: GenerationRequest, la_delta) -> GenerationResult:
+        """Ca `generate`, dar răspunsul vine pe bucăți: `la_delta(text)` la fiecare — plicul 312.
+
+        Întoarce același `GenerationResult` ca `generate`: textul întreg, `usageMetadata` și
+        `finishReason` din ultima bucată care le are, costul pe aceeași regulă. Reîncercările
+        (429, 503; 2 s, 5 s) numai înainte de primul octet. O singură limită de timp pe
+        încercare, de la trimiterea cererii până la ultimul rând al fluxului (CI-312-4).
+        """
+        token = await self._get_access_token()
+        model = self._select_model(request.purpose)
+        url = self._build_url_flux(model)
+        payload = self._build_payload(request)
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        }
+
+        client = self._client
+        owns_client = False
+        if client is None:
+            client = httpx.AsyncClient(timeout=float(self.settings.vertex_timeout_seconds))
+            owns_client = True
+
+        PAUZE = (2.0, 5.0)
+        inceput = time.monotonic()
+        scop = request.purpose.value
+        stare = {"cod": 0}
+        try:
+            for incercare in range(len(PAUZE) + 1):
+                try:
+                    async with asyncio.timeout(float(self.settings.vertex_timeout_seconds)):
+                        async with client.stream(
+                            "POST", url, json=payload, headers=headers
+                        ) as response:
+                            stare["cod"] = response.status_code
+                            if response.status_code == 200:
+                                return await self._citeste_fluxul(
+                                    response, la_delta, model, inceput, scop, incercare + 1
+                                )
+                            if response.status_code not in (429, 503):
+                                _urma_apelului("vertex_http_error", response.status_code,
+                                               incercare + 1, inceput, model, scop)
+                                raise GenerationError(
+                                    f"Vertex AI returned HTTP {response.status_code}",
+                                    code="vertex_http_error",
+                                    http_status=response.status_code,
+                                )
+                except GenerationError:
+                    raise
+                except TimeoutError as exc:
+                    _urma_apelului("vertex_stream_intrerupt", "limita", incercare + 1,
+                                   inceput, model, scop)
+                    raise GenerationError(
+                        "Vertex AI stream exceeded the time limit",
+                        code="vertex_stream_intrerupt",
+                    ) from exc
+                except Exception as exc:
+                    _urma_apelului("vertex_network_error", type(exc).__name__, incercare + 1,
+                                   inceput, model, scop)
+                    raise GenerationError(
+                        f"Vertex AI network request failed: {type(exc).__name__}",
+                        code="vertex_network_error",
+                    ) from exc
+                if incercare < len(PAUZE):
+                    await asyncio.sleep(PAUZE[incercare])
+        finally:
+            if owns_client:
+                await client.aclose()
+
+        _urma_apelului("vertex_rate_limited", stare["cod"], len(PAUZE) + 1, inceput, model, scop)
+        raise GenerationError(
+            f"Vertex AI is busy (HTTP {stare['cod']}) after {len(PAUZE) + 1} tries",
+            code="vertex_rate_limited",
+            http_status=stare["cod"],
+        )
+
+    async def _citeste_fluxul(
+        self, response, la_delta, model: str, inceput: float, scop: str, incercari: int
+    ) -> GenerationResult:
+        def intrerupt(motiv: str) -> GenerationError:
+            _urma_apelului("vertex_stream_intrerupt", motiv, incercari, inceput, model, scop)
+            return GenerationError(
+                f"Vertex AI stream was interrupted ({motiv})", code="vertex_stream_intrerupt"
+            )
+
+        texte: list[str] = []
+        usage_metadata: dict[str, Any] = {}
+        finish_reason = ""
+        a_avut_candidati = False
+        async for rand in response.aiter_lines():
+            if not rand.startswith("data:"):
+                continue
+            try:
+                data = json.loads(rand[len("data:"):].strip())
+            except ValueError as exc:
+                raise intrerupt("json") from exc
+            if not isinstance(data, dict):
+                raise intrerupt("json")
+            if isinstance(data.get("usageMetadata"), dict):
+                usage_metadata = data["usageMetadata"]
+            candidates = data.get("candidates")
+            if not candidates or not isinstance(candidates, list):
+                continue
+            a_avut_candidati = True
+            candidate = candidates[0]
+            parts = (candidate.get("content") or {}).get("parts", [])
+            delta = "".join(
+                part.get("text", "") for part in parts if isinstance(part, dict)
+            )
+            if delta:
+                texte.append(delta)
+                rezultat = la_delta(delta)
+                if inspect.isawaitable(rezultat):
+                    await rezultat
+            if candidate.get("finishReason"):
+                finish_reason = candidate["finishReason"]
+
+        if not a_avut_candidati:
+            raise GenerationError(
+                "No candidates returned from Vertex AI", code="vertex_no_candidates"
+            )
+        if not finish_reason:
+            raise intrerupt("fara_final")
+        if finish_reason not in ("STOP", "MAX_TOKENS"):
+            raise GenerationError(
+                f"Generation did not finish normally: {finish_reason}",
+                code="vertex_finish_reason_error",
+            )
+
+        usage = TokenUsage(
+            prompt_tokens=usage_metadata.get("promptTokenCount", 0),
+            output_tokens=usage_metadata.get("candidatesTokenCount", 0),
+            thought_tokens=usage_metadata.get("thoughtsTokenCount", 0),
+            cached_tokens=usage_metadata.get("cachedContentTokenCount", 0),
+        )
+        return GenerationResult(
+            text="".join(texte),
+            usage=usage,
+            provider=self.key,
+            model=model,
+            region=self.settings.vertex_region,
+            finish_reason=finish_reason,
+            estimated_usd=estimate_cost(usage, self.settings, model=model),
         )
 
     async def transcribe_audio(

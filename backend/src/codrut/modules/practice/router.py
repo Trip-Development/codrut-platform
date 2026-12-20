@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import StreamingResponse
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +23,7 @@ from codrut.modules.practice.acord import da_acordul, starea_acordului
 from codrut.modules.practice.dashboard_service import PracticeDashboardService
 from codrut.modules.practice.evolution_service import PracticeEvolutionService
 from codrut.modules.practice.generation_provider import build_generation_provider
+from codrut.modules.practice.models import SessionKind
 from codrut.modules.practice.notificare_zilnica import (
     aboneaza,
     descrierea,
@@ -80,11 +83,12 @@ from codrut.modules.practice.schemas import (
     TrainingInvitationSendItem,
     TrainingInvitationSendRequest,
 )
-from codrut.modules.practice.service import PracticeSessionService
+from codrut.modules.practice.service import _NOTE_IN_LUCRU, PracticeSessionService
 from codrut.modules.practice.setup_service import PracticeSetupService
 from codrut.modules.practice.teste_cunostinte import raspunsuri
 from codrut.modules.practice.teste_cunostinte import rezultate as rezultatele_testului
 from codrut.modules.practice.teste_cunostinte import setari as setari_testului
+from codrut.modules.practice.text_treptat import eveniment
 from codrut.modules.practice.voce import cu_vocea, cu_vocea_zilei  # plicul 278-A
 
 logger = logging.getLogger(__name__)
@@ -106,6 +110,11 @@ async def _raspuns_de_pornire(
     # Omul isi vede codul pe ecranul de exersare — plicul 138.
     profil = await session.get(ParticipantProfile, practice_session.participant_profile_id)
     raspuns.cody_alias = profil.cody_alias if profil is not None else None
+    # Plicul 312: comutatorul aprins ȘI jocul de rol (CI-312-2).
+    raspuns.text_treptat = bool(
+        get_settings().practice_text_treptat_enabled
+        and practice_session.kind == SessionKind.roleplay
+    )
     return raspuns
 
 
@@ -195,6 +204,89 @@ async def submit_practice_turn(
         participant_turn=cu_vocea(p_turn),
         actor_turn=cu_vocea(actor_turn) if actor_turn else None,
         session_state=session_state,
+    )
+
+
+# ---- textul care apare treptat (plicul 312) ----
+# Ruta veche rămâne neatinsă. Comutatorul oprit: 404 înainte de orice scriere. Aprins: replica
+# se lucrează într-o sarcină, cu sesiunea ei de bază (ca nota din fundal, plicul 247); dacă se
+# termină înainte de prima bucată, răspunsul e exact cel al rutei vechi.
+_SFARSIT = object()
+
+
+def _retine_eroarea(sarcina: asyncio.Task) -> None:
+    if not sarcina.cancelled():
+        sarcina.exception()
+
+
+@router.post(
+    "/sessions/{session_id}/turns/treptat",
+    response_model=PracticeTurnSubmitResponse,
+    responses={200: {"content": {"text/event-stream": {}}}},
+)
+async def submit_practice_turn_treptat(
+    session_id: UUID,
+    payload: PracticeTurnCreateRequest,
+    principal: Annotated[SessionPrincipal, Depends(current_principal)],
+):
+    """Ca ruta veche, dar răspunsul personajului vine pe bucăți (SSE) — plicul 312."""
+    if not get_settings().practice_text_treptat_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "text_treptat_oprit", "message": "Text treptat is disabled."},
+        )
+    from codrut.core.database import SessionLocal
+
+    coada: asyncio.Queue = asyncio.Queue()
+
+    async def la_bucata(text: str) -> None:
+        coada.put_nowait(text)
+
+    async def lucreaza() -> PracticeTurnSubmitResponse:
+        try:
+            async with SessionLocal() as sesiune_db:
+                service = PracticeSessionService(session=sesiune_db)
+                p_turn, actor_turn, session_state = await service.submit_turn(
+                    principal=principal,
+                    session_id=session_id,
+                    text=payload.text,
+                    la_bucata=la_bucata,
+                )
+                return PracticeTurnSubmitResponse(
+                    participant_turn=cu_vocea(p_turn),
+                    actor_turn=cu_vocea(actor_turn) if actor_turn else None,
+                    session_state=session_state,
+                )
+        finally:
+            coada.put_nowait(_SFARSIT)
+
+    sarcina = asyncio.create_task(lucreaza())
+    # Omul poate închide pagina la jumătate: sarcina nu se anulează, replica se salvează.
+    _NOTE_IN_LUCRU.add(sarcina)
+    sarcina.add_done_callback(_NOTE_IN_LUCRU.discard)
+    sarcina.add_done_callback(_retine_eroarea)
+
+    prima = await coada.get()
+    if prima is _SFARSIT:
+        return await sarcina
+
+    async def flux():
+        yield eveniment("bucata", {"t": prima})
+        while (bucata := await coada.get()) is not _SFARSIT:
+            yield eveniment("bucata", {"t": bucata})
+        try:
+            raspuns = await sarcina
+        except Exception as exc:
+            cod = getattr(exc, "code", None)
+            cod = cod if isinstance(cod, str) else "eroare_interna"
+            yield eveniment("eroare", {"error": {"code": cod}})
+            return
+        yield eveniment("gata", raspuns.model_dump_json())
+
+    return StreamingResponse(
+        flux(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 

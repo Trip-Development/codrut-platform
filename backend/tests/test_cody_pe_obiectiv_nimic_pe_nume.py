@@ -23,7 +23,8 @@ SERVICE = (
 )
 CAMPURI_DE_AZI = [
     "cody_alias", "ended_at", "first_turn", "id", "kind", "pack_id", "participant_profile_id",
-    "program_settings_id", "prompt_version", "scenario_id", "started_at", "state", "turn_count",
+    "program_settings_id", "prompt_version", "scenario_id", "started_at", "state", "text_treptat",
+    "turn_count",
 ]
 
 

@@ -82,6 +82,8 @@ class PracticeSessionResponse(BaseModel):
     first_turn: PracticeTurnResponse | None = None
     # codul cu care Cody il stie pe om (`Fox 34`) — plicul 138; gol pana la prima sedinta
     cody_alias: str | None = None
+    # plicul 312: ecranul poate cere replica pe bucăți (comutatorul aprins, jocul de rol)
+    text_treptat: bool = False
 
 
 class PracticeTurnSubmitResponse(BaseModel):

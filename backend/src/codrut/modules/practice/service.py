@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 import re
 import time
@@ -14,6 +15,7 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from codrut.contracts.generation import (
+    GenerationError,
     GenerationMessage,
     GenerationPurpose,
     GenerationRequest,
@@ -79,6 +81,7 @@ from codrut.modules.practice.replica_omului import (
     sare_nota,
 )
 from codrut.modules.practice.scoring import nivel_din_scor
+from codrut.modules.practice.text_treptat import BucatiSigure
 
 logger = logging.getLogger(__name__)
 
@@ -1035,11 +1038,82 @@ class PracticeSessionService:
             for m in reversed(recente)
         ]
 
+    async def _actorul(
+        self,
+        request: GenerationRequest,
+        la_bucata,
+        *,
+        permis: bool,
+        session_id: uuid.UUID,
+    ) -> GenerationResult:
+        """Chemarea actorului de la pasul 9 — plicul 312: pe bucăți numai unde e sigur.
+
+        Fluxul se folosește numai dacă: cineva așteaptă bucățile (`la_bucata`), comutatorul e
+        aprins, e jocul de rol, nu e `/feedback`, cererea e a actorului și furnizorul are
+        `generate_stream` (Google direct; cursa și comutarea motoarelor NU au, deci răspund
+        întreg, ca azi). Altfel: `generate(request)`, neschimbat. Bucățile trec prin filtru
+        (fără regie, oprite la `***`); textul salvat e tot rezultatul întreg.
+        """
+        furnizor = self.generation_provider
+        if la_bucata is None:
+            return await furnizor.generate(request)
+        t0 = time.monotonic()
+        stare = {"bucati": 0, "ms_prima": -1, "rezultat": "fara_flux"}
+        try:
+            if not (
+                permis
+                and self.settings.practice_text_treptat_enabled
+                and request.purpose == GenerationPurpose.actor
+                and hasattr(furnizor, "generate_stream")
+            ):
+                return await furnizor.generate(request)
+            filtru = BucatiSigure()
+
+            async def la_delta(delta: str) -> None:
+                bucata = filtru.adauga(delta)
+                if not bucata:
+                    return
+                if stare["bucati"] == 0:
+                    stare["ms_prima"] = int((time.monotonic() - t0) * 1000)
+                stare["bucati"] += 1
+                trimis = la_bucata(bucata)
+                if inspect.isawaitable(trimis):
+                    await trimis
+
+            try:
+                rezultat = await furnizor.generate_stream(request, la_delta)
+            except GenerationError as exc:
+                # CI-312-5: refuzat înainte de primul octet (alt cod decât 200/429/503) →
+                # o singură chemare obișnuită, ca azi. După primul octet nu există rezervă.
+                if exc.code != "vertex_http_error" or stare["bucati"]:
+                    raise
+                stare["rezultat"] = "fara_flux:http"
+                return await furnizor.generate(request)
+            stare["rezultat"] = "gata" if stare["bucati"] else "fara_flux"
+            return rezultat
+        except DomainError as exc:
+            stare["rezultat"] = f"eroare:{exc.code}"
+            raise
+        except Exception as exc:
+            stare["rezultat"] = f"eroare:{type(exc).__name__}"
+            raise
+        finally:
+            # Fără textul omului, fără textul personajului (plicul 217).
+            logger.info(
+                "practice_text_treptat sesiune=%s bucati=%d ms_prima=%d ms_total=%d rezultat=%s",
+                session_id,
+                stare["bucati"],
+                stare["ms_prima"],
+                int((time.monotonic() - t0) * 1000),
+                stare["rezultat"],
+            )
+
     async def add_participant_turn(
         self,
         principal: SessionPrincipal,
         session_id: uuid.UUID,
         text: str,
+        la_bucata=None,
     ) -> PracticeTurn | None:
         """Add a participant turn and generate the actor's reply."""
         # 1. Verify session exists, is open, and belongs to principal
@@ -1379,9 +1453,17 @@ class PracticeSessionService:
             )
             t0 = time.monotonic()
             sarcina_notei: asyncio.Task | None = None
+            # Plicul 312 (CI-312-2): textul treptat numai la jocul de rol, nu la „/feedback”.
+            flux_permis = (
+                session_obj.kind == SessionKind.roleplay
+                and not doar_evaluatorul
+                and not este_feedback(text)
+            )
             try:
                 if cerere_evaluator is None:
-                    result = await self.generation_provider.generate(request)
+                    result = await self._actorul(
+                        request, la_bucata, permis=flux_permis, session_id=session_id
+                    )
                     rezultat_evaluator = None
                 elif in_fundal:
                     # Plicul 247: profesorul pornește întâi (paralel, ca azi), dar omul nu-l
@@ -1390,7 +1472,9 @@ class PracticeSessionService:
                         self._evaluatorul(cerere_evaluator, session_id)
                     )
                     try:
-                        result = await self.generation_provider.generate(request)
+                        result = await self._actorul(
+                            request, la_bucata, permis=flux_permis, session_id=session_id
+                        )
                     except BaseException:
                         sarcina_notei.cancel()
                         raise
@@ -1399,7 +1483,9 @@ class PracticeSessionService:
                     # In paralel, nu pe rand: altfel despartirea ar dubla asteptarea omului
                     # in loc s-o scada.
                     result, rezultat_evaluator = await asyncio.gather(
-                        self.generation_provider.generate(request),
+                        self._actorul(
+                            request, la_bucata, permis=flux_permis, session_id=session_id
+                        ),
                         self._evaluatorul(cerere_evaluator, session_id),
                     )
             except Exception:
@@ -1618,12 +1704,14 @@ class PracticeSessionService:
         principal: SessionPrincipal,
         session_id: uuid.UUID,
         text: str,
+        la_bucata=None,
     ) -> tuple[PracticeTurn, PracticeTurn | None, SessionState]:
         """Submit participant turn, trigger actor reply, and return turns and session state."""
         actor_turn = await self.add_participant_turn(
             principal=principal,
             session_id=session_id,
             text=text,
+            la_bucata=la_bucata,
         )
         stmt_pturn = (
             select(PracticeTurn)
