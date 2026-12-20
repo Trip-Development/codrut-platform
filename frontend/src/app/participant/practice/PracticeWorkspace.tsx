@@ -7,6 +7,7 @@ import {
   givePracticeConsent,
   startPracticeSession,
   submitPracticeTurn,
+  submitPracticeTurnTreptat,
   endPracticeSession,
   getConversatiaNeincheiata,
   getPracticeSessionHistory,
@@ -401,11 +402,42 @@ export function PracticeWorkspace({
     setErrorMsg(null);
     const provizorie = replicaInAsteptare(session.id, textToSend.trim());
     setTurns((prev) => [...prev, provizorie]);
+    // Plicul 313: bula provizorie a personajului, care crește cu fiecare bucată (numai role-play,
+    // cu textul treptat aprins pe server). Fără voce: coada vocii pornește de la rândul final.
+    const idPersonaj = `treptat-${provizorie.id}`;
+    const adaugaBucata = (bucata: string) =>
+      setTurns((prev) => {
+        const i = prev.findIndex((turn) => turn.id === idPersonaj);
+        if (i === -1) {
+          return [
+            ...prev,
+            {
+              id: idPersonaj,
+              sessionId: provizorie.sessionId,
+              ordinal: 0,
+              role: "actor" as const,
+              text: bucata,
+              createdAt: provizorie.createdAt,
+              expiresAt: provizorie.expiresAt,
+              voce: [],
+              evaluareVine: false,
+            },
+          ];
+        }
+        const next = [...prev];
+        next[i] = { ...next[i], text: next[i].text + bucata };
+        return next;
+      });
+    const faraProvizorii = (prev: PracticeTurn[]) =>
+      prev.filter((turn) => turn.id !== provizorie.id && turn.id !== idPersonaj);
 
     try {
-      const turnRes = await submitPracticeTurn(session.id, textToSend);
+      const turnRes =
+        session.textTreptat === true && session.kind === "roleplay"
+          ? await submitPracticeTurnTreptat(session.id, textToSend, adaugaBucata)
+          : await submitPracticeTurn(session.id, textToSend);
       setTurns((prev) => {
-        const next = [...prev.filter((turn) => turn.id !== provizorie.id), turnRes.participantTurn];
+        const next = [...faraProvizorii(prev), turnRes.participantTurn];
         if (turnRes.actorTurn) {
           next.push(turnRes.actorTurn);
         }
@@ -422,7 +454,7 @@ export function PracticeWorkspace({
       );
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : "Eroare la trimiterea mesajului");
-      setTurns((prev) => prev.filter((turn) => turn.id !== provizorie.id));
+      setTurns(faraProvizorii);
       if (dinCaseta || optiuni?.inapoiInCaseta) setInputText(textToSend); // restabilim textul pentru retrimitere
     } finally {
       setIsLoading(false);
@@ -947,7 +979,7 @@ export function PracticeWorkspace({
           );
         })}
 
-        {isLoading && (
+        {isLoading && !turns.some((turn) => turn.id.startsWith("treptat-")) && (
           <div className="flex flex-col items-start">
             <span className="text-[11px] font-medium text-muted-foreground mb-1 px-1">
               Cody

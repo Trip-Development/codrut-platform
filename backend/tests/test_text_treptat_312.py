@@ -597,13 +597,20 @@ async def test_7_campul_text_treptat(monkeypatch) -> None:
         assert r.json()["text_treptat"] is False
 
 
-def test_8_comutatorul_nu_e_in_niciun_compose() -> None:
-    for cale in (
-        "compose.yaml",
-        "compose.prod.yaml",
-        "compose.dev.yaml",
-        "infra/test/compose.test.yaml",
-    ):
+def test_8_comutatorul_aprins_numai_pe_proba_in_testbackend() -> None:
+    # Plicul 313: aprins o singură dată, în `testbackend` din `compose.test.yaml`; absent pe live.
+    rand = 'CODRUT_PRACTICE_TEXT_TREPTAT_ENABLED: "true"'
+    text = (RADACINA / "infra/test/compose.test.yaml").read_text(encoding="utf-8")
+    assert text.count("CODRUT_PRACTICE_TEXT_TREPTAT_ENABLED") == 1
+    assert text.count(rand) == 1
+    serviciu = None
+    for linie in text.splitlines():
+        if linie.startswith("  ") and not linie.startswith("   ") and linie.rstrip().endswith(":"):
+            serviciu = linie.strip().rstrip(":")
+        if rand in linie:
+            break
+    assert serviciu == "testbackend"
+    for cale in ("compose.yaml", "compose.prod.yaml", "compose.dev.yaml"):
         f = RADACINA / cale
         if f.exists():
             assert "CODRUT_PRACTICE_TEXT_TREPTAT_ENABLED" not in f.read_text(encoding="utf-8"), cale

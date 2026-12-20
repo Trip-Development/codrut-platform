@@ -46,6 +46,8 @@ export type PracticeSession = {
    * starea goala. O replica ratata nu costa omul sesiunea.
    */
   firstTurn?: PracticeTurn | null;
+  /** Plicul 313: serverul trimite replica personajului pe bucăți (role-play, comutatorul aprins). */
+  textTreptat: boolean;
 };
 
 export type PracticeSessionDetail = {
@@ -161,6 +163,7 @@ export async function startPracticeSession(payload: {
     createdAt: data.created_at,
     updatedAt: data.updated_at,
     codyAlias: data.cody_alias ?? null,
+    textTreptat: data.text_treptat === true,
     firstTurn: data.first_turn
       ? {
           id: data.first_turn.id,
@@ -190,7 +193,27 @@ export async function submitPracticeTurn(
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || "Nu am putut trimite mesajul");
   }
-  const data = await res.json();
+  return mapTurnSubmit(await res.json());
+}
+
+type ReplicaJson = {
+  id: string;
+  session_id: string;
+  ordinal: number;
+  role: TurnRole;
+  text: string;
+  created_at: string;
+  expires_at: string;
+  evaluare_vine?: boolean;
+  voce?: unknown;
+};
+
+// Plicul 313: maparea răspunsului unei replici, folosită de ruta veche și de cea treptată.
+export function mapTurnSubmit(data: {
+  participant_turn: ReplicaJson;
+  actor_turn?: ReplicaJson | null;
+  session_state: SessionState;
+}): PracticeTurnSubmitResponse {
   return {
     participantTurn: {
       id: data.participant_turn.id,
@@ -220,6 +243,76 @@ export async function submitPracticeTurn(
   };
 }
 
+const EROARE_TRIMITERE = "Nu am putut trimite mesajul";
+
+/**
+ * Plicul 313: ca `submitPracticeTurn`, dar replica personajului vine pe bucăți (SSE), iar
+ * `laBucata` primește fiecare bucată. Textul de pe ecran la sfârșit îl dă tot evenimentul `gata`.
+ * Comutatorul oprit pe server (404 `text_treptat_oprit`, nimic salvat) → o singură trimitere pe
+ * ruta veche. Un răspuns JSON (fără bucăți) se citește ca la ruta veche.
+ */
+export async function submitPracticeTurnTreptat(
+  sessionId: string,
+  text: string,
+  laBucata: (t: string) => void,
+): Promise<PracticeTurnSubmitResponse> {
+  const res = await apiFetch(`${getApiBaseUrl()}/practice/sessions/${sessionId}/turns/treptat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify({ text }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    if (res.status === 404 && err?.error?.code === "text_treptat_oprit") {
+      return submitPracticeTurn(sessionId, text);
+    }
+    throw new Error(err.detail || EROARE_TRIMITERE);
+  }
+  if (!(res.headers.get("content-type") ?? "").includes("text/event-stream")) {
+    return mapTurnSubmit(await res.json());
+  }
+  if (!res.body) throw new Error(EROARE_TRIMITERE);
+  const cititor = res.body.getReader();
+  const decodor = new TextDecoder("utf-8");
+  let tampon = "";
+  let oprit = false;
+  try {
+    for (;;) {
+      const { value, done } = await cititor.read();
+      tampon += done ? decodor.decode() : decodor.decode(value, { stream: true });
+      tampon = tampon.replace(/\r\n/g, "\n");
+      let capat = tampon.indexOf("\n\n");
+      while (capat !== -1) {
+        const bloc = tampon.slice(0, capat);
+        tampon = tampon.slice(capat + 2);
+        let nume = "message";
+        const date: string[] = [];
+        for (const rand of bloc.split("\n")) {
+          if (rand.startsWith("event:")) nume = rand.slice(6).trim();
+          else if (rand.startsWith("data:")) date.push(rand.slice(5).replace(/^ /, ""));
+        }
+        if (nume === "bucata") {
+          const t = JSON.parse(date.join("\n"))?.t;
+          if (typeof t === "string" && t.length > 0) laBucata(t);
+        } else if (nume === "gata") {
+          const rezultat = mapTurnSubmit(JSON.parse(date.join("\n")));
+          void cititor.cancel().catch(() => {});
+          return rezultat;
+        } else if (nume === "eroare") {
+          oprit = true;
+          break;
+        }
+        capat = tampon.indexOf("\n\n");
+      }
+      if (done || oprit) break;
+    }
+  } catch {
+    // rețeaua s-a rupt sau un eveniment stricat: ca la orice eroare de azi
+  }
+  void cititor.cancel().catch(() => {});
+  throw new Error(EROARE_TRIMITERE);
+}
+
 function mapSessionDetail(data: {
   session: {
     id: string;
@@ -234,6 +327,7 @@ function mapSessionDetail(data: {
     created_at: string;
     updated_at: string;
     cody_alias?: string | null;
+    text_treptat?: boolean;
   };
   turns?: {
     id: string;
@@ -261,6 +355,7 @@ function mapSessionDetail(data: {
       createdAt: data.session.created_at,
       updatedAt: data.session.updated_at,
       codyAlias: data.session.cody_alias ?? null,
+      textTreptat: data.session.text_treptat === true,
     },
     turns: (data.turns || []).map((t) => ({
       id: t.id,
@@ -415,6 +510,7 @@ export async function endPracticeSession(
       endedAt: sessionData.ended_at,
       createdAt: sessionData.created_at,
       updatedAt: sessionData.updated_at,
+      textTreptat: sessionData.text_treptat === true,
     },
     summary: data.summary ?? null,
     pointsEarned: data.points_earned ?? [],

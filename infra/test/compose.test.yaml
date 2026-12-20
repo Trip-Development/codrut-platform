@@ -160,6 +160,9 @@ services:
       # Plicul 298: „O replică pe zi” și notificarea ei — aprinse NUMAI pe probă. Pe live
       # (compose.prod.yaml) nu există rândul, deci rămân oprite (implicit în config.py).
       CODRUT_REPLICA_ZILEI_ENABLED: "true"
+      # Plicul 313: textul care apare treptat în jocul de rol — aprins NUMAI pe probă. Pe live
+      # (compose.prod.yaml) nu există rândul, deci rămâne oprit (implicit în config.py).
+      CODRUT_PRACTICE_TEXT_TREPTAT_ENABLED: "true"
       # Preturile modelului, in dolari pe milion de unitati — plicul 101. Implicit ca in cod
       # (gemini-3.8-flash). Se schimba odata cu modelul.
       CODRUT_PRICE_INPUT_PER_MILLION_USD: ${CODRUT_PRICE_INPUT_PER_MILLION_USD:-0.75}
