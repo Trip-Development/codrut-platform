@@ -181,8 +181,19 @@ def test_a8_lista_de_nume_e_cea_din_prompturi(voce) -> None:
     assert voce.FEMEI == FEMEI and voce.BARBATI == BARBATI
 
 
-def test_p1_paza_live_oprit() -> None:
-    assert "tts" not in (RADACINA / "compose.prod.yaml").read_text(encoding="utf-8").lower()
+def test_p1_paza_live_aprins_numai_comutatorul() -> None:
+    # Plicul 322 (pachetul 26): vocea aprinsă pe live; nicio altă setare a vocii nu se schimbă
+    # pe live.
+    text = (RADACINA / "compose.prod.yaml").read_text(encoding="utf-8")
+    gasite = [
+        (serviciu, rand.strip())
+        for serviciu, bloc in _blocuri_de_serviciu(text).items()
+        for rand in bloc.splitlines()
+        if "tts" in rand.lower()
+    ]
+    rand_aprins = 'CODRUT_TTS_ENABLED: "true"'
+    assert gasite == [("backend", rand_aprins), ("worker", rand_aprins)]
+    assert text.lower().count("tts") == 2
 
 
 def _blocuri_de_serviciu(text: str) -> dict[str, str]:

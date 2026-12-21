@@ -103,6 +103,10 @@ services:
       CODRUT_PRACTICE_TWO_CALLS: ${CODRUT_PRACTICE_TWO_CALLS:-true}
       CODRUT_VERTEX_TIMEOUT_SECONDS: ${CODRUT_VERTEX_TIMEOUT_SECONDS:-120}
       CODRUT_VERTEX_TIMEOUT_EVALUATOR_REPLICA_SECONDS: ${CODRUT_VERTEX_TIMEOUT_EVALUATOR_REPLICA_SECONDS:-15}
+      # Plicul 322 — pachetul 26: conversația cu voce și textul care apare treptat, aprinse pe live,
+      # cu aceeași valoare în backend și în worker (paznicul urcării le citește în amândouă).
+      CODRUT_TTS_ENABLED: "true"
+      CODRUT_PRACTICE_TEXT_TREPTAT_ENABLED: "true"
       # Setarea e citita FARA prefix (config.py, `AliasChoices("BIBLIOTECA_PATH", ...)`).
       BIBLIOTECA_PATH: /app/BIBLIOTECA
     # Cheia Google si materialul lui Cody, citire-numai. `create_host_path: false`: daca fisierul
@@ -157,6 +161,10 @@ services:
       CODRUT_EMAIL_FROM_NAME: ${CODRUT_EMAIL_FROM_NAME:?Set CODRUT_EMAIL_FROM_NAME to the sender display name}
       CODRUT_EMAIL_BREVO_API_KEY: ${CODRUT_EMAIL_BREVO_API_KEY:?Set CODRUT_EMAIL_BREVO_API_KEY to the production Brevo API key}
       CODRUT_EMAIL_WEBHOOK_TOKEN: ${CODRUT_EMAIL_WEBHOOK_TOKEN:?Set CODRUT_EMAIL_WEBHOOK_TOKEN to an independent bearer token for Brevo callbacks}
+      # Plicul 322 — pachetul 26: conversația cu voce și textul care apare treptat, aprinse pe live,
+      # cu aceeași valoare în backend și în worker (paznicul urcării le citește în amândouă).
+      CODRUT_TTS_ENABLED: "true"
+      CODRUT_PRACTICE_TEXT_TREPTAT_ENABLED: "true"
     logging: *codrut-logging
     restart: unless-stopped
 

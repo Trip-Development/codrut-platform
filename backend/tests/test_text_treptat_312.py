@@ -598,7 +598,7 @@ async def test_7_campul_text_treptat(monkeypatch) -> None:
 
 
 def test_8_comutatorul_aprins_numai_pe_proba_in_testbackend() -> None:
-    # Plicul 313: aprins o singură dată, în `testbackend` din `compose.test.yaml`; absent pe live.
+    # Plicul 313: aprins o singură dată, în `testbackend` din `compose.test.yaml`.
     rand = 'CODRUT_PRACTICE_TEXT_TREPTAT_ENABLED: "true"'
     text = (RADACINA / "infra/test/compose.test.yaml").read_text(encoding="utf-8")
     assert text.count("CODRUT_PRACTICE_TEXT_TREPTAT_ENABLED") == 1
@@ -610,7 +610,9 @@ def test_8_comutatorul_aprins_numai_pe_proba_in_testbackend() -> None:
         if rand in linie:
             break
     assert serviciu == "testbackend"
-    for cale in ("compose.yaml", "compose.prod.yaml", "compose.dev.yaml"):
+    # Plicul 322: pe live aprins în compose.prod.yaml (backend și worker); paza ei e
+    # test_comutatoarele_live_322.py.
+    for cale in ("compose.yaml", "compose.dev.yaml"):
         f = RADACINA / cale
         if f.exists():
             assert "CODRUT_PRACTICE_TEXT_TREPTAT_ENABLED" not in f.read_text(encoding="utf-8"), cale
