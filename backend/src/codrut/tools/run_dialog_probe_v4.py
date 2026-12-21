@@ -32,8 +32,13 @@ from codrut.modules.practice.service import PracticeSessionService
 from codrut.tools.seed_practice_test import seed_practice_test
 
 
+def _setari():
+    # Plicul 321: unealta nu pornește niciodată cursa (ca probe_automate, plicul 315).
+    return get_settings().model_copy(update={"motor2_cursa_enabled": False})
+
+
 async def run_dialog_probe_v4() -> None:
-    settings = get_settings()
+    settings = _setari()
     print("=================================================================")
     print("   PLIC 23: PROBĂ DE DIALOG CU CREIERUL COMPLET DIN BIBLIOTECĂ   ")
     print(f"   Provider: {settings.generation_provider} | Regiune: {settings.vertex_region}")
@@ -218,6 +223,7 @@ async def run_dialog_probe_v4() -> None:
                 generation_provider="vertex"
                 if settings.generation_provider == "vertex"
                 else "local",
+                motor2_cursa_enabled=False,
             )
             provider = build_generation_provider(override_settings)
 

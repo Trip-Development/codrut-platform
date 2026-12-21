@@ -23,8 +23,13 @@ from codrut.modules.practice.service import PracticeSessionService
 from codrut.tools.seed_practice_test import seed_practice_test
 
 
+def _setari():
+    # Plicul 321: unealta nu pornește niciodată cursa (ca probe_automate, plicul 315).
+    return get_settings().model_copy(update={"motor2_cursa_enabled": False})
+
+
 async def run_dialog_probe() -> None:
-    settings = get_settings()
+    settings = _setari()
     print("=================================================================")
     print("   PROBĂ DE DIALOG PRIN RUTELE ADEVĂRATE ALE APLICAȚIEI CODRUȚ   ")
     print(f"   Provider: {settings.generation_provider} | Regiune Vertex: {settings.vertex_region}")

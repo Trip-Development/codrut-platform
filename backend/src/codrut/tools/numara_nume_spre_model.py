@@ -53,6 +53,13 @@ REPLICI = (
 )
 
 
+def _setari():
+    # Plicul 321: unealta nu pornește niciodată cursa (ca probe_automate, plicul 315).
+    return get_settings().model_copy(
+        update={"generation_provider": "local", "motor2_cursa_enabled": False}
+    )
+
+
 def _textul_prins(provider: LocalGenerationProvider) -> list[str]:
     texte = []
     for cerere in provider.recorded_requests:
@@ -77,7 +84,7 @@ def numara(texte: list[str], nume_om: str, nume_intregi: list[str]) -> tuple[int
 
 async def masoara(proiect_id: uuid.UUID) -> tuple[int, int, int, int, int]:
     """(participanți citiți, cereri prinse, bucăți din numele omului, nume întregi, funcții)."""
-    settings = get_settings().model_copy(update={"generation_provider": "local"})
+    settings = _setari()
     provider = LocalGenerationProvider(settings)
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
     conn = await engine.connect()

@@ -32,8 +32,13 @@ from codrut.modules.practice.service import PracticeSessionService
 from codrut.tools.seed_practice_test import seed_practice_test
 
 
+def _setari():
+    # Plicul 321: unealta nu pornește niciodată cursa (ca probe_automate, plicul 315).
+    return get_settings().model_copy(update={"motor2_cursa_enabled": False})
+
+
 async def run_5turn_cost_probe() -> dict:
-    settings = get_settings()
+    settings = _setari()
     await seed_practice_test()
 
     async with SessionLocal() as db:
