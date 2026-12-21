@@ -457,6 +457,7 @@ async def _ruleaza(furnizor, setari, scrie, *, cazuri: list[dict] | None = None,
 
     verdict = _verdict_rz(rezultate, stare)
     verdict["durate"] = _durate(rezultate, _limita_apelului(setari))  # informativ (plicul 267)
+    verdict["pret_redus"] = _pret_redus(rezultate)  # informativ (plicul 334)
     unitati = {k: int(sum(p.get(k) or 0 for p in contor.pasi))
                for k in ("intrat", "iesit", "din_cache", "gandire")}
     verdict.update(apeluri=stare["apeluri"], cost_usd=float(contor.cost),
@@ -492,6 +493,20 @@ def _durate(rezultate: list[dict], limita: float) -> dict:
         "maxim": d[-1] if d else None,
         "peste_15": peste(15), "peste_30": peste(30), "peste_60": peste(60),
         "peste_limita": peste(limita),
+    }
+
+
+def _pret_redus(rezultate: list[dict]) -> dict:
+    """Cât din intrare s-a plătit la preț redus (plicul 334); nu intră în criterii."""
+    pasi = [p for r in rezultate for p in r.get("pasi") or [] if p.get("intrat")]
+    intrat = sum(p["intrat"] for p in pasi)
+    redus = sum(p.get("din_cache") or 0 for p in pasi)
+    return {
+        "apeluri": len(pasi),
+        "fara_redus": sum(1 for p in pasi if not p.get("din_cache")),
+        "procent": round(100 * redus / intrat, 1) if intrat else None,
+        "cost_pe_apel_usd": round(sum(p.get("cost_usd") or 0 for p in pasi) / len(pasi), 6)
+        if pasi else None,
     }
 
 
@@ -604,6 +619,11 @@ def tabel_markdown(verdict: dict) -> str:
              f"{verdict.get('raspunsuri_retinute', 0)}",
              f"Unități: intrate {verdict['intrat']} · din cache {verdict['din_cache']} · ieșite "
              f"{verdict['iesit']} · gândire {verdict['gandire']}"]
+    if (verdict.get("pret_redus") or {}).get("apeluri"):  # plicul 334
+        x = verdict["pret_redus"]
+        linii.append(f"Preț redus: {x['procent']} % din intrare · apeluri fără nimic redus: "
+                     f"{x['fara_redus']} din {x['apeluri']} · cost pe apel: "
+                     f"{x['cost_pe_apel_usd']:.4f} $")
     if "iesire" in verdict:
         linii.append(f"Ieșirea: {verdict['iesire']}")
     if verdict.get("durate"):
