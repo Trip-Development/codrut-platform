@@ -15,7 +15,8 @@ export type PasulVocii = { fel: "citeste"; id: string; nr: number } | { fel: "as
 // Replica omului pusă în fir înainte de răspunsul serverului (plicul 83) nu se citește niciodată
 // și nu contează la ordinale (CI-278A-4).
 function provizorie(r: ReplicaPentruVoce): boolean {
-  return r.id.startsWith("in-asteptare-");
+  // Plicul 320: nici bula personajului care crește cât curge textul (plicul 313).
+  return r.id.startsWith("in-asteptare-") || r.id.startsWith("treptat-in-asteptare-");
 }
 
 /** Ordinalul de la care se citește când pornește 🎧. */

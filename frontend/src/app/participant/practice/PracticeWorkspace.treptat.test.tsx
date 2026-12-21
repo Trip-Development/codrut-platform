@@ -158,7 +158,8 @@ describe("PracticeWorkspace — textul treptat (plicul 313)", () => {
     const a = treptatAmanat();
     const caseta = await deschide();
     await trimite(caseta);
-    expect(api.submitPracticeTurnTreptat).toHaveBeenCalledWith("sesiune-1", OMUL.text, expect.any(Function));
+    // Plicul 320: al patrulea argument e cheia turei.
+    expect(api.submitPracticeTurnTreptat).toHaveBeenCalledWith("sesiune-1", OMUL.text, expect.any(Function), expect.any(String));
     expect(screen.getByText(S1)).toBeTruthy();
     await act(async () => a.laBucata("Mara: „Vineri "));
     expect(screen.getByText(/Mara: „Vineri/)).toBeTruthy();

@@ -250,15 +250,21 @@ const EROARE_TRIMITERE = "Nu am putut trimite mesajul";
  * `laBucata` primește fiecare bucată. Textul de pe ecran la sfârșit îl dă tot evenimentul `gata`.
  * Comutatorul oprit pe server (404 `text_treptat_oprit`, nimic salvat) → o singură trimitere pe
  * ruta veche. Un răspuns JSON (fără bucăți) se citește ca la ruta veche.
+ * Plicul 320: `cheie` = cheia turei; aceeași la o retrimitere, ca serverul să nu salveze de două ori.
  */
 export async function submitPracticeTurnTreptat(
   sessionId: string,
   text: string,
   laBucata: (t: string) => void,
+  cheie?: string,
 ): Promise<PracticeTurnSubmitResponse> {
   const res = await apiFetch(`${getApiBaseUrl()}/practice/sessions/${sessionId}/turns/treptat`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+      ...(cheie ? { "X-Cody-Tura": cheie } : {}),
+    },
     body: JSON.stringify({ text }),
   });
   if (!res.ok) {

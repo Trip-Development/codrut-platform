@@ -58,6 +58,12 @@ function replicaInAsteptare(sessionId: string, text: string): PracticeTurn {
   };
 }
 
+// Plicul 320: cheia unei ture (16–64 de litere, cifre și cratime).
+function cheieNoua(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`.padEnd(16, "0");
+}
+
 const PRACTICE_OPTIONS: {
   kind: SessionKind;
   title: string;
@@ -263,6 +269,9 @@ export function PracticeWorkspace({
   }, [projectId]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // Plicul 320: tura plecată pe drumul treptat și neterminată; aceeași replică, retrimisă, pleacă
+  // cu aceeași cheie, iar serverul o dă pe cea salvată în loc s-o salveze a doua oară.
+  const trimitereNeterminata = useRef<{ sesiune: string; text: string; cheie: string } | null>(null);
 
   // Plicul 247: nota vine în fundal. Cât o replică a lui Cody are `evaluareVine`, ecranul
   // întreabă serverul la 2 s, pe ruta istoricului, cel mult 45 s de la prima întrebare pentru
@@ -431,11 +440,24 @@ export function PracticeWorkspace({
     const faraProvizorii = (prev: PracticeTurn[]) =>
       prev.filter((turn) => turn.id !== provizorie.id && turn.id !== idPersonaj);
 
+    const treptat = session.textTreptat === true && session.kind === "roleplay";
+    if (treptat) {
+      const veche = trimitereNeterminata.current;
+      if (veche?.sesiune !== session.id || veche.text !== textToSend) {
+        trimitereNeterminata.current = { sesiune: session.id, text: textToSend, cheie: cheieNoua() };
+      }
+    }
+
     try {
-      const turnRes =
-        session.textTreptat === true && session.kind === "roleplay"
-          ? await submitPracticeTurnTreptat(session.id, textToSend, adaugaBucata)
-          : await submitPracticeTurn(session.id, textToSend);
+      const turnRes = treptat
+        ? await submitPracticeTurnTreptat(
+            session.id,
+            textToSend,
+            adaugaBucata,
+            trimitereNeterminata.current?.cheie,
+          )
+        : await submitPracticeTurn(session.id, textToSend);
+      if (treptat) trimitereNeterminata.current = null;
       setTurns((prev) => {
         const next = [...faraProvizorii(prev), turnRes.participantTurn];
         if (turnRes.actorTurn) {

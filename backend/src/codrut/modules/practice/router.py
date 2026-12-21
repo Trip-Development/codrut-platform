@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import re
+from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -219,6 +222,75 @@ def _retine_eroarea(sarcina: asyncio.Task) -> None:
         sarcina.exception()
 
 
+# Plicul 320: o tură retrimisă după o rețea ruptă nu se salvează de două ori. Ecranul trimite
+# antetul `X-Cody-Tura`; rândurile unei ture reușite se țin minte în Redis. Fără antet, cu unul
+# nevalid sau cu Redis-ul căzut: drumul de dinainte.
+_TURA_TINUTA_S = 900
+_CHEIA_TUREI = re.compile(r"[A-Za-z0-9-]{16,64}")
+
+
+def _adresa_turei(request: Request, session_id: UUID) -> str | None:
+    cheie = request.headers.get("X-Cody-Tura") or ""
+    if not _CHEIA_TUREI.fullmatch(cheie):
+        return None
+    return f"codrut:practice:tura:{session_id}:{cheie}"
+
+
+async def _in_redis(operatie):
+    """O singură operație, cel mult două secunde; orice cădere = drumul de dinainte."""
+    redis = None
+    try:
+        redis = Redis.from_url(get_settings().redis_url, decode_responses=True)
+        return await asyncio.wait_for(operatie(redis), 2)
+    except Exception as exc:
+        logger.warning("practice_tura_cheie_nefolosita motiv=%s", type(exc).__name__)
+        return None
+    finally:
+        if redis is not None:
+            with suppress(Exception):
+                await redis.aclose()
+
+
+async def _tine_minte_tura(adresa: str, raspuns: PracticeTurnSubmitResponse) -> None:
+    actor = raspuns.actor_turn
+    valoare = json.dumps(
+        {"p": str(raspuns.participant_turn.id), "a": str(actor.id) if actor else None}
+    )
+    await _in_redis(lambda redis: redis.set(adresa, valoare, ex=_TURA_TINUTA_S))
+
+
+async def _tura_salvata(
+    adresa: str, principal: SessionPrincipal, session_id: UUID, text: str
+) -> PracticeTurnSubmitResponse | None:
+    """Tura deja salvată cu această cheie, sau None. Dreptul omului se verifică la citire."""
+
+    async def citeste(redis):
+        valoare = await redis.get(adresa)
+        return json.loads(valoare) if valoare else None
+
+    tinuta = await _in_redis(citeste)
+    if tinuta is None:
+        return None
+    from codrut.core.database import SessionLocal
+
+    async with SessionLocal() as sesiune_db:
+        sesiune, replici = await PracticeSessionService(session=sesiune_db).get_session_history(
+            principal=principal,
+            session_id=session_id,
+        )
+        dupa_id = {str(replica.id): replica for replica in replici}
+        omul = dupa_id.get(tinuta["p"])
+        actor = dupa_id.get(tinuta["a"]) if tinuta["a"] else None
+        if omul is None or omul.text != text or (tinuta["a"] and actor is None):
+            return None
+        logger.info("practice_tura_repetata sesiune=%s", session_id)
+        return PracticeTurnSubmitResponse(
+            participant_turn=cu_vocea(omul),
+            actor_turn=cu_vocea(actor) if actor else None,
+            session_state=sesiune.state,
+        )
+
+
 @router.post(
     "/sessions/{session_id}/turns/treptat",
     response_model=PracticeTurnSubmitResponse,
@@ -227,6 +299,7 @@ def _retine_eroarea(sarcina: asyncio.Task) -> None:
 async def submit_practice_turn_treptat(
     session_id: UUID,
     payload: PracticeTurnCreateRequest,
+    request: Request,
     principal: Annotated[SessionPrincipal, Depends(current_principal)],
 ):
     """Ca ruta veche, dar răspunsul personajului vine pe bucăți (SSE) — plicul 312."""
@@ -235,6 +308,11 @@ async def submit_practice_turn_treptat(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "text_treptat_oprit", "message": "Text treptat is disabled."},
         )
+    adresa = _adresa_turei(request, session_id)
+    if adresa is not None:
+        salvata = await _tura_salvata(adresa, principal, session_id, payload.text)
+        if salvata is not None:
+            return salvata
     from codrut.core.database import SessionLocal
 
     coada: asyncio.Queue = asyncio.Queue()
@@ -252,11 +330,14 @@ async def submit_practice_turn_treptat(
                     text=payload.text,
                     la_bucata=la_bucata,
                 )
-                return PracticeTurnSubmitResponse(
+                raspuns = PracticeTurnSubmitResponse(
                     participant_turn=cu_vocea(p_turn),
                     actor_turn=cu_vocea(actor_turn) if actor_turn else None,
                     session_state=session_state,
                 )
+                if adresa is not None:
+                    await _tine_minte_tura(adresa, raspuns)
+                return raspuns
         finally:
             coada.put_nowait(_SFARSIT)
 
