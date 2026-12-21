@@ -474,6 +474,8 @@ export function PracticeWorkspace({
             }
           : null
       );
+      // Plicul 332 (CI-322-2): răspunsul a închis sesiunea; vocea tace odată cu eticheta.
+      if (turnRes.sessionState !== "open") opresteTot();
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : "Eroare la trimiterea mesajului");
       setTurns(faraProvizorii);
@@ -504,6 +506,8 @@ export function PracticeWorkspace({
         note: "Încheiat manual de participant",
       });
       setSession(res.session);
+      // Plicul 332 (CI-332-1): 🎧 apăsat cât se pregătea evaluarea; vocea tace odată cu eticheta.
+      if (res.session.state !== "open") opresteTot();
       setSessionSummary(res.summary);
       setPuncteCastigate(res.pointsEarned ?? []);
     } catch (err: unknown) {

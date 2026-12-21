@@ -463,7 +463,9 @@ describe("PracticeWorkspace — bucla microfonului cu 🎧 (plicul 278-B)", () =
     expect(getUserMedia()).toHaveBeenCalledTimes(1);
   });
 
-  it("c12 · sesiunea închisă de server: replica se citește, microfonul nu pornește", async () => {
+  // Plicul 332 (CI-322-2): la închiderea venită din răspuns vocea tace odată cu eticheta, deci replica
+  // de final rămâne numai scrisă pe ecran (înainte: se citea fără eticheta „Voce generată de AI”).
+  it("c12 · sesiunea închisă de server: replica rămâne scrisă, vocea tace, microfonul nu pornește", async () => {
     api.submitPracticeTurn.mockResolvedValue(raspuns(VORBIT, PERSONAJ_GATA, "closed"));
     await deschide();
     await pornesteCasca();
@@ -472,9 +474,9 @@ describe("PracticeWorkspace — bucla microfonului cu 🎧 (plicul 278-B)", () =
     await asculta();
     await avanseaza(6000);
     await screen.findByText(PERSONAJ_GATA.text);
-    await waitFor(() => expect(el().src).toBe("/api/practice/voce/replica/cody-3/0"));
-    await sfarsit();
     await avanseaza(1000);
+    expect(el().src).not.toBe("/api/practice/voce/replica/cody-3/0");
+    expect(el().pause).toHaveBeenCalled();
     expect(getUserMedia()).toHaveBeenCalledTimes(1);
   });
 
